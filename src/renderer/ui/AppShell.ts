@@ -10,6 +10,13 @@ import { isSupportedMediaFile, isVideoMediaFile } from '../shapes/mediaDecoders'
 import { isSupportedModelFile } from '../shapes/modelLoader';
 import { StateHistoryManager } from '../state/history';
 import {
+  MAX_PROJECT_ASSET_BYTES,
+  MAX_PROJECT_FILE_BYTES,
+  parseProject,
+  serializeProject,
+  type ProjectAssetKind,
+} from '../state/project';
+import {
   BUILTIN_PRESETS,
   loadUserPresets,
   parseImportedPresets,
@@ -145,6 +152,7 @@ function escapeHtml(text: string): string {
 
 export function mountApp(root: HTMLElement): () => void {
   let state: AsciiState = loadAutoSavedState();
+  let currentSourceFile: File | null = null;
   const history = new StateHistoryManager(state, 50);
   let userPresets = loadUserPresets();
   let videoSoundEnabled = true;
@@ -374,6 +382,7 @@ export function mountApp(root: HTMLElement): () => void {
                   Choose .OBJ / .GLB / .STL
                 </button>
                 <input id="model-file-input" class="hidden-input" type="file" accept=".obj,.glb,.gltf,.stl" />
+                <input id="project-file-input" class="hidden-input" type="file" accept=".asciigen,application/json" />
                 <div class="drop-hint">Or drag &amp; drop any 3D model onto the viewport</div>
               </section>
 
@@ -1175,6 +1184,7 @@ export function mountApp(root: HTMLElement): () => void {
   const text3dInput = root.querySelector<HTMLInputElement>('#text3d-input')!;
   const pickModelBtn = root.querySelector<HTMLButtonElement>('#pick-model-btn')!;
   const modelInput = root.querySelector<HTMLInputElement>('#model-file-input')!;
+  const projectInput = root.querySelector<HTMLInputElement>('#project-file-input')!;
   const pickMediaBtn = root.querySelector<HTMLButtonElement>('#pick-media-btn')!;
   const pasteMediaBtn = root.querySelector<HTMLButtonElement>('#paste-media-btn')!;
   const mediaInput = root.querySelector<HTMLInputElement>('#media-file-input')!;
@@ -1624,6 +1634,7 @@ export function mountApp(root: HTMLElement): () => void {
 
   const applyRestoredState = (next: AsciiState, notice: string) => {
     state = cloneAsciiState(next);
+    currentSourceFile = null;
     applySubjectForState(state);
     engine.updateState(state);
     syncUiFromState();
@@ -2317,6 +2328,7 @@ export function mountApp(root: HTMLElement): () => void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-anim-scene]');
     if (!btn || !btn.dataset.animScene) return;
     const scene = btn.dataset.animScene as AnimatedSceneId;
+    currentSourceFile = null;
     state.sourceKind = 'animated';
     state.animatedScene = scene;
     syncShapeButtons(null);
@@ -2365,6 +2377,7 @@ export function mountApp(root: HTMLElement): () => void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.shape-btn');
     if (!btn || !btn.dataset.shape) return;
     const shape = btn.dataset.shape as BuiltInShapeId;
+    currentSourceFile = null;
     state.sourceKind = 'shape';
     state.shape = shape;
     syncShapeButtons(shape);
@@ -2382,36 +2395,121 @@ export function mountApp(root: HTMLElement): () => void {
     }
   });
 
-  const handleIncomingFile = async (file: File) => {
+  const handleIncomingFile = async (file: File, announce = true): Promise<boolean> => {
     try {
       if (isSupportedModelFile(file.name)) {
         setStatus(sourceStatus, `Loading model ${file.name}...`);
         const name = await engine.loadModelFile(file);
+        currentSourceFile = file;
         state.sourceKind = 'model';
         syncShapeButtons(null);
         syncAnimatedButtons(null);
         syncWebcamButton();
         setStatus(sourceStatus, `Loaded 3D model: ${name}`);
-        toasts.show(`Loaded model "${name}"`, 'success');
+        if (announce) toasts.show(`Loaded model "${name}"`, 'success');
         scheduleAutosave();
+        return true;
       } else if (isSupportedMediaFile(file)) {
         setStatus(sourceStatus, `Loading media ${file.name}...`);
         const name = await engine.loadMediaFile(file);
+        currentSourceFile = file;
         state.sourceKind = isVideoMediaFile(file) ? 'video' : 'image';
         syncShapeButtons(null);
         syncAnimatedButtons(null);
         syncWebcamButton();
         setStatus(sourceStatus, `Loaded media: ${name}`);
-        toasts.show(`Loaded "${name}"`, 'success');
+        if (announce) toasts.show(`Loaded "${name}"`, 'success');
         scheduleAutosave();
+        return true;
       } else {
         setStatus(sourceStatus, `Unsupported file: ${file.name}`, true);
         toasts.show(`Unsupported file: ${file.name}`, 'error');
+        return false;
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load file.';
       setStatus(sourceStatus, msg, true);
       toasts.show(msg, 'error');
+      return false;
+    }
+  };
+
+  const saveCurrentProject = async () => {
+    try {
+      let asset:
+        | {
+            kind: ProjectAssetKind;
+            name: string;
+            mimeType: string;
+            bytes: Uint8Array;
+          }
+        | undefined;
+      if (currentSourceFile) {
+        if (currentSourceFile.size > MAX_PROJECT_ASSET_BYTES) {
+          throw new Error('Embedded files must be 100 MB or smaller.');
+        }
+        const kind: ProjectAssetKind = isSupportedModelFile(currentSourceFile.name)
+          ? 'model'
+          : state.sourceKind === 'video'
+            ? 'video'
+            : 'image';
+        asset = {
+          kind,
+          name: currentSourceFile.name,
+          mimeType: currentSourceFile.type,
+          bytes: new Uint8Array(await currentSourceFile.arrayBuffer()),
+        };
+      }
+
+      const contents = serializeProject(state, asset);
+      const result = await saveWithDialog(
+        'ASCII-Gen-Project.asciigen',
+        [{ name: 'ASCII Gen Project', extensions: ['asciigen'] }],
+        contents,
+      );
+      if (!result.canceled) toasts.show('Project saved', 'success');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not save this project.';
+      toasts.show(message, 'error');
+    }
+  };
+
+  const openProjectFile = async (file: File) => {
+    try {
+      if (file.size > MAX_PROJECT_FILE_BYTES) {
+        throw new Error('This project is too large to open. Embedded files must be 100 MB or smaller.');
+      }
+      const project = parseProject(new Uint8Array(await file.arrayBuffer()));
+      if (project.asset) {
+        const assetBuffer = new ArrayBuffer(project.asset.bytes.byteLength);
+        new Uint8Array(assetBuffer).set(project.asset.bytes);
+        const embeddedFile = new File([assetBuffer], project.asset.name, {
+          type: project.asset.mimeType,
+        });
+        const supported =
+          project.asset.kind === 'model'
+            ? isSupportedModelFile(embeddedFile.name)
+            : isSupportedMediaFile(embeddedFile) &&
+              isVideoMediaFile(embeddedFile) === (project.asset.kind === 'video');
+        if (!supported) throw new Error('The project contains an unsupported embedded file.');
+        if (!(await handleIncomingFile(embeddedFile, false))) return;
+        state = cloneAsciiState(project.state);
+        engine.updateState(state);
+      } else {
+        if (engine.isWebcamActive()) await engine.toggleWebcam(false);
+        currentSourceFile = null;
+        state = cloneAsciiState(project.state);
+        applySubjectForState(state);
+      }
+      syncUiFromState();
+      syncWebcamButton();
+      commitState('immediate');
+      setStatus(sourceStatus, `Opened project "${file.name}"`);
+      toasts.show('Project opened', 'success');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not open this project.';
+      setStatus(sourceStatus, message, true);
+      toasts.show(message, 'error');
     }
   };
 
@@ -2420,6 +2518,11 @@ export function mountApp(root: HTMLElement): () => void {
     const file = modelInput.files?.[0];
     if (file) void handleIncomingFile(file);
     modelInput.value = '';
+  });
+  projectInput.addEventListener('change', () => {
+    const file = projectInput.files?.[0];
+    if (file) void openProjectFile(file);
+    projectInput.value = '';
   });
 
   pickMediaBtn.addEventListener('click', () => mediaInput.click());
@@ -2475,6 +2578,7 @@ export function mountApp(root: HTMLElement): () => void {
       if (turningOn) {
         setStatus(sourceStatus, 'Starting webcam...');
         await engine.toggleWebcam(true);
+        currentSourceFile = null;
         state.sourceKind = 'webcam';
         syncShapeButtons(null);
         syncAnimatedButtons(null);
@@ -3525,6 +3629,12 @@ export function mountApp(root: HTMLElement): () => void {
 
   const unsubMenu = window.asciiGen?.onMenuAction((action) => {
     switch (action) {
+      case 'open-project':
+        projectInput.click();
+        break;
+      case 'save-project':
+        void saveCurrentProject();
+        break;
       case 'open-model':
         modelInput.click();
         break;
@@ -3578,22 +3688,8 @@ export function mountApp(root: HTMLElement): () => void {
   });
 
   const unsubModel = window.asciiGen?.onOpenModelFile(async ({ name, bytes }) => {
-    try {
-      setStatus(sourceStatus, `Loading model ${name}...`);
-      const copy = new Uint8Array(bytes);
-      await engine.loadModelBuffer(copy.buffer, name);
-      state.sourceKind = 'model';
-      syncShapeButtons(null);
-      syncAnimatedButtons(null);
-      syncWebcamButton();
-      setStatus(sourceStatus, `Loaded 3D model: ${name}`);
-      toasts.show(`Opened "${name}"`, 'success');
-      scheduleAutosave();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to open 3D model.';
-      setStatus(sourceStatus, msg, true);
-      toasts.show(msg, 'error');
-    }
+    const copy = new Uint8Array(bytes);
+    void handleIncomingFile(new File([copy], name));
   });
 
   window.asciiGen?.notifyRendererReady();

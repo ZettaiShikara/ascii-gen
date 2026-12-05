@@ -14,10 +14,15 @@ ASCII Gen is a real-time, GPU-accelerated ASCII art studio for Windows. Turn 3D 
 - Import 3D models (`OBJ`, `GLB`, `GLTF`, `STL`), images, animated images, and video; use a webcam as a live source.
 - Customize character sets, color palettes, lighting, materials, dithering, and CRT-style effects.
 - Export PNG images, plain text, looping GIFs, MP4/WebM video, and self-contained HTML wallpapers.
+- Save and reopen `.asciigen` projects with rendering settings and an embedded image, video, or 3D model.
 - Apply ASCII scenes or personal MP4/WebM videos as Windows desktop wallpapers, including multi-monitor setups.
 - Bundled fonts and rendering assets work offline; internet is only needed for downloads and update checks.
 
 Short demos: [Blooming Lotus](examples/blooming-lotus-ascii.mp4) · [Cyber Pendulum](examples/cyber-pendulum-ascii.mp4) · [Fireworks](examples/fireworks-ascii.mp4)
+
+## Projects
+
+Use **File → Save Project** to save the current settings and, when using an imported image, video, or 3D model, embed that source file in a `.asciigen` project. Use **File → Open Project** to restore it later. Embedded source files are limited to 100 MB each; live webcam feeds cannot be saved into a project.
 
 ## Install
 

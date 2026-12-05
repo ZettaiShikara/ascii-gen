@@ -1,6 +1,8 @@
 import { app, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron';
 
 export type MenuAction =
+  | 'open-project'
+  | 'save-project'
   | 'open-model'
   | 'open-media'
   | 'export-png'
@@ -30,7 +32,10 @@ export function buildAppMenu(handlers: AppMenuHandlers): Menu {
     {
       label: 'File',
       submenu: [
-        { label: 'Open 3D Model (.OBJ / .GLB / .STL)...', accelerator: 'CmdOrCtrl+O', click: send('open-model') },
+        { label: 'Open Project (.asciigen)...', accelerator: 'CmdOrCtrl+O', click: send('open-project') },
+        { label: 'Save Project...', accelerator: 'CmdOrCtrl+S', click: send('save-project') },
+        { type: 'separator' },
+        { label: 'Open 3D Model (.OBJ / .GLB / .STL)...', accelerator: 'CmdOrCtrl+Shift+M', click: send('open-model') },
         { label: 'Open Image / Video...', accelerator: 'CmdOrCtrl+Shift+O', click: send('open-media') },
         { type: 'separator' },
         { label: 'Export PNG...', accelerator: 'CmdOrCtrl+E', click: send('export-png') },

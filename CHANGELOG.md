@@ -2,6 +2,15 @@
 
 All notable changes to **ASCII Gen** are documented in this file.
 
+## [2.8.4] - 2026-12-05
+
+### Added
+- Save and reopen `.asciigen` projects with rendering settings and an embedded image, video, or 3D model.
+- Open projects with `Ctrl+O` and save them with `Ctrl+S`; imported source files up to 100 MB are included in the project.
+
+### Changed
+- **Version:** 2.8.3 -> **2.8.4**.
+
 ## [2.8.3] - 2026-12-05
 
 ### Added
