@@ -249,9 +249,12 @@ export function mountApp(root: HTMLElement): () => void {
     <div id="app-shell" class="app-shell">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark">@#</span>
-          <span class="brand-name">ASCII Gen</span>
-          <span class="value-pill" style="font-size:10px;padding:1px 6px;">v2.8.3</span>
+          <span class="brand-mark" aria-hidden="true">A/</span>
+          <span class="brand-copy">
+            <span class="brand-name">ASCII Gen</span>
+            <span class="brand-tagline">REALTIME ASCII STUDIO</span>
+          </span>
+          <span id="app-version" class="version-chip">v2.8.5</span>
         </div>
 
         <div class="topbar-controls">
@@ -1156,6 +1159,15 @@ export function mountApp(root: HTMLElement): () => void {
   const topResetAllBtn = root.querySelector<HTMLButtonElement>('#top-reset-all-btn')!;
   const undoBtn = root.querySelector<HTMLButtonElement>('#undo-btn')!;
   const redoBtn = root.querySelector<HTMLButtonElement>('#redo-btn')!;
+  const appVersion = root.querySelector<HTMLElement>('#app-version')!;
+  void window.asciiGen
+    ?.getAppInfo()
+    .then((info) => {
+      appVersion.textContent = `v${info.version}`;
+    })
+    .catch((err: unknown) => {
+      console.error('Could not read the app version:', err);
+    });
   const presetsBtn = root.querySelector<HTMLButtonElement>('#presets-btn')!;
   const themeBtn = root.querySelector<HTMLButtonElement>('#theme-btn')!;
   const shortcutsBtn = root.querySelector<HTMLButtonElement>('#shortcuts-btn')!;

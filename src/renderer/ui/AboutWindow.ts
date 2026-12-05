@@ -1,7 +1,7 @@
 export async function mountAboutWindow(root: HTMLElement): Promise<void> {
   const info = (await window.asciiGen?.getAppInfo()) ?? {
     name: 'ASCII Gen',
-    version: '2.8.3',
+    version: '2.8.5',
     electron: '35.x',
     chrome: '134.x',
     node: '22.x',
@@ -24,12 +24,13 @@ export async function mountAboutWindow(root: HTMLElement): Promise<void> {
         font-family: 'JetBrains Mono', monospace;
         font-size: 20px;
         font-weight: 600;
-        color: #39ff9e;
-        background: rgba(57, 255, 158, 0.14);
-        border: 1px solid rgba(57, 255, 158, 0.35);
-        padding: 8px 16px;
-        border-radius: 10px;
-      ">@# ASCII Gen</div>
+        color: #a4ffd3;
+        background: linear-gradient(135deg, rgba(57, 255, 158, 0.2), rgba(62, 232, 255, 0.08));
+        border: 1px solid rgba(57, 255, 158, 0.4);
+        padding: 10px 18px;
+        border-radius: 12px;
+        box-shadow: 0 0 28px rgba(57, 255, 158, 0.12), inset 0 1px rgba(255, 255, 255, 0.06);
+      ">A/ ASCII Gen</div>
 
       <div style="font-size: 13px; color: #8b98a9;">
         Real-Time GPU 3D ASCII Art Generator

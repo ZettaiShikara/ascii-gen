@@ -2,6 +2,13 @@
 
 All notable changes to **ASCII Gen** are documented in this file.
 
+## [2.8.5] - 2026-12-05
+
+### Changed
+- Refreshed the app chrome with a branded neon studio header, clearer focus and active states, and a subtle viewport grid.
+- Replaced the plain installer panels with custom ASCII Gen pixel artwork.
+- **Version:** 2.8.4 -> **2.8.5**.
+
 ## [2.8.4] - 2026-12-05
 
 ### Added

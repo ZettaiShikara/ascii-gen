@@ -1,6 +1,6 @@
 {
   "name": "ascii-gen",
-  "version": "2.8.4",
+  "version": "2.8.5",
   "description": "Real-time GPU-accelerated 3D ASCII art generator for Windows",
   "main": "dist-main/main.js",
   "author": "ZettaiShikara",
