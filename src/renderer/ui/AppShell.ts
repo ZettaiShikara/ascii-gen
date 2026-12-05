@@ -571,6 +571,18 @@ export function mountApp(root: HTMLElement): () => void {
                     </div>
                   </div>
                 </div>
+
+                <div class="field-group" title="Reduce the number of colors for a posterized look">
+                  <label class="field-label" for="color-quantization-slider">
+                    <span>Color Quantization</span>
+                    <span id="color-quantization-value" class="value-pill">0%</span>
+                  </label>
+                  <input id="color-quantization-slider" class="range-full" type="range" min="0" max="1" step="0.02" />
+                </div>
+                <label class="toggle-row" title="Use ordered dithering to soften color banding when quantization is enabled">
+                  <span>Color Dithering</span>
+                  <input id="color-dithering-toggle" type="checkbox" class="switch" />
+                </label>
               </section>
 
               <section class="panel-card">
@@ -1233,6 +1245,9 @@ export function mountApp(root: HTMLElement): () => void {
   const gradAHex = root.querySelector<HTMLElement>('#grad-a-hex')!;
   const gradBInput = root.querySelector<HTMLInputElement>('#grad-b-input')!;
   const gradBHex = root.querySelector<HTMLElement>('#grad-b-hex')!;
+  const colorQuantizationSlider = root.querySelector<HTMLInputElement>('#color-quantization-slider')!;
+  const colorQuantizationValue = root.querySelector<HTMLElement>('#color-quantization-value')!;
+  const colorDitheringToggle = root.querySelector<HTMLInputElement>('#color-dithering-toggle')!;
   const bgColorInput = root.querySelector<HTMLInputElement>('#bg-color-input')!;
   const bgHex = root.querySelector<HTMLElement>('#bg-hex')!;
   const transparentBgToggle = root.querySelector<HTMLInputElement>('#transparent-bg-toggle')!;
@@ -1532,6 +1547,9 @@ export function mountApp(root: HTMLElement): () => void {
     gradAHex.textContent = state.customColorA;
     gradBInput.value = state.customColorB;
     gradBHex.textContent = state.customColorB;
+    colorQuantizationSlider.value = String(state.colorQuantization);
+    colorQuantizationValue.textContent = `${Math.round(state.colorQuantization * 100)}%`;
+    colorDitheringToggle.checked = state.colorDithering;
 
     bgColorInput.value = state.backgroundColor;
     bgHex.textContent = state.backgroundColor;
@@ -1656,14 +1674,16 @@ export function mountApp(root: HTMLElement): () => void {
 
   const performUndo = () => {
     window.clearTimeout(historyTimer);
-    const prev = history.undo();
+    const prev = history.undoWithCurrentState(state);
     if (prev) applyRestoredState(prev, 'Undid change');
+    else syncUndoRedoButtons();
   };
 
   const performRedo = () => {
     window.clearTimeout(historyTimer);
-    const next = history.redo();
+    const next = history.redoWithCurrentState(state);
     if (next) applyRestoredState(next, 'Redid change');
+    else syncUndoRedoButtons();
   };
 
   undoBtn.addEventListener('click', performUndo);
@@ -2708,6 +2728,17 @@ export function mountApp(root: HTMLElement): () => void {
     state.customColorB = gradBInput.value;
     gradBHex.textContent = state.customColorB;
     commitState('debounced');
+  });
+
+  colorQuantizationSlider.addEventListener('input', () => {
+    state.colorQuantization = Number(colorQuantizationSlider.value);
+    colorQuantizationValue.textContent = `${Math.round(state.colorQuantization * 100)}%`;
+    commitState('debounced');
+  });
+
+  colorDitheringToggle.addEventListener('change', () => {
+    state.colorDithering = colorDitheringToggle.checked;
+    commitState('immediate');
   });
 
   bgColorInput.addEventListener('input', () => {

@@ -34,12 +34,22 @@ export class StateHistoryManager {
     return cloneAsciiState(this.current);
   }
 
+  public undoWithCurrentState(currentState: AsciiState): AsciiState | null {
+    this.push(currentState);
+    return this.undo();
+  }
+
   public redo(): AsciiState | null {
     const next = this.future.pop();
     if (!next) return null;
     this.past.push(this.current);
     this.current = cloneAsciiState(next);
     return cloneAsciiState(this.current);
+  }
+
+  public redoWithCurrentState(currentState: AsciiState): AsciiState | null {
+    this.push(currentState);
+    return this.redo();
   }
 
   public canUndo(): boolean {

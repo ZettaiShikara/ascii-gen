@@ -53,6 +53,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uOriginalBlend;
   uniform float uPaletteReverse;
   uniform float uColorQuantization;
+  uniform float uColorDithering;
   uniform vec3 uBgColorB;
   uniform float uBgGradient;
 
@@ -244,7 +245,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     // Color quantization.
     if (uColorQuantization > 0.0) {
       float levels = mix(32.0, 2.0, clamp(uColorQuantization, 0.0, 1.0));
-      fgColor = floor(fgColor * levels + 0.5) / levels;
+      float thresholdOffset = uColorDithering > 0.5 ? bayer8(cellIndex) - 0.5 : 0.0;
+      fgColor = floor(fgColor * levels + 0.5 + thresholdOffset) / levels;
     }
 
     vec3 glyphColor = mix(fgColor, uEdgeColor, edgeFlag);
@@ -313,6 +315,7 @@ export function createAsciiMaterial(): THREE.ShaderMaterial {
       uOriginalBlend: { value: 0 },
       uPaletteReverse: { value: 0 },
       uColorQuantization: { value: 0 },
+      uColorDithering: { value: 0 },
       uBgColorB: { value: new THREE.Color('#070a0e') },
       uBgGradient: { value: 0 },
       uBgAlpha: { value: 1.0 },

@@ -93,6 +93,17 @@ export class AsciiEngine {
   private readonly defaultCameraPos = new THREE.Vector3(0, 0.35, 4.4);
   private readonly defaultTarget = new THREE.Vector3(0, 0, 0);
 
+  private readonly handleVisibilityChange = (): void => {
+    if (document.hidden) {
+      cancelAnimationFrame(this.animFrameId);
+      this.animFrameId = 0;
+      return;
+    }
+
+    this.lastTime = performance.now();
+    if (this.animFrameId === 0) this.animate();
+  };
+
   constructor(
     container: HTMLElement,
     initialState: AsciiState,
@@ -199,7 +210,8 @@ export class AsciiEngine {
     });
     this.resizeObserver.observe(this.container);
 
-    this.animate();
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    this.handleVisibilityChange();
   }
 
   public setBuiltInShape(shape: BuiltInShapeId, text3d = this.state.text3d): void {
@@ -564,6 +576,7 @@ export class AsciiEngine {
     au.uOriginalBlend.value = this.state.originalBlend ?? 0;
     au.uPaletteReverse.value = this.state.paletteReverse ? 1 : 0;
     au.uColorQuantization.value = this.state.colorQuantization ?? 0;
+    au.uColorDithering.value = this.state.colorDithering ? 1 : 0;
     au.uBgAlpha.value = this.state.transparentBg ? 0.0 : 1.0;
 
     au.uViewMode.value = VIEW_MODE_INDEX[this.state.viewMode];
@@ -991,6 +1004,8 @@ export class AsciiEngine {
 
   public dispose(): void {
     cancelAnimationFrame(this.animFrameId);
+    this.animFrameId = 0;
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.teardownMedia();

@@ -181,6 +181,7 @@ export function mergeSavedState(raw: unknown): AsciiState {
     originalBlend: clampNum(obj.originalBlend, def.originalBlend, 0, 1),
     paletteReverse: typeof obj.paletteReverse === 'boolean' ? obj.paletteReverse : def.paletteReverse,
     colorQuantization: clampNum(obj.colorQuantization, def.colorQuantization, 0, 1),
+    colorDithering: typeof obj.colorDithering === 'boolean' ? obj.colorDithering : def.colorDithering,
     material: oneOf(obj.material, MATERIAL_MODES) ? obj.material : def.material,
   };
 

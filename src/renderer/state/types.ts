@@ -699,6 +699,7 @@ export interface AsciiState {
   originalBlend: number;
   paletteReverse: boolean;
   colorQuantization: number;
+  colorDithering: boolean;
   lighting: LightingState;
   material: MaterialMode;
   effects: EffectsState;
@@ -756,6 +757,7 @@ export const DEFAULT_ASCII_STATE: AsciiState = {
   originalBlend: 0,
   paletteReverse: false,
   colorQuantization: 0,
+  colorDithering: false,
   lighting: {
     keyIntensity: 2.2,
     lightAngle: 40,

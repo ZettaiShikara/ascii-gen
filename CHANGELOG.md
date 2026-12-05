@@ -4,6 +4,15 @@ All notable changes to **ASCII Gen** are documented in this file.
 
 ## [2.8.5] - 2026-12-05
 
+### Added
+- Added adjustable color quantization and optional ordered color dithering to reduce gradient banding and create posterized styles.
+
+### Fixed
+- Undo and redo now include settings changed immediately before the action, even while the history debounce is pending.
+
+### Performance
+- Suspend the preview render loop while the app document is hidden, then resume with a fresh frame delta when it becomes visible.
+
 ### Changed
 - Refreshed the app chrome with a branded neon studio header, clearer focus and active states, and a subtle viewport grid.
 - Replaced the plain installer panels with custom ASCII Gen pixel artwork.

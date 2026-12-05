@@ -42,6 +42,14 @@ describe('State auto-save, history, and presets', () => {
     expect(animState.animationSpeed).toBe(3);
   });
 
+  it('preserves color dithering and falls back for invalid saved values', () => {
+    expect(mergeSavedState({ colorDithering: true }).colorDithering).toBe(true);
+    expect(mergeSavedState({ colorDithering: 'yes' }).colorDithering).toBe(
+      DEFAULT_ASCII_STATE.colorDithering,
+    );
+    expect(mergeSavedState({ colorQuantization: 2 }).colorQuantization).toBe(1);
+  });
+
   it('falls back to safe defaults for unknown enum values in untrusted saved state', () => {
     const merged = mergeSavedState({
       charset: 'nope',
@@ -86,6 +94,16 @@ describe('State auto-save, history, and presets', () => {
 
     const redone = history.redo();
     expect(redone?.columns).toBe(600);
+  });
+
+  it('includes a pending edit when undoing or redoing', () => {
+    const initial = cloneAsciiState(DEFAULT_ASCII_STATE);
+    const history = new StateHistoryManager(initial, 10);
+    const pending = cloneAsciiState(initial);
+    pending.columns = 240;
+
+    expect(history.undoWithCurrentState(pending)?.columns).toBe(initial.columns);
+    expect(history.redoWithCurrentState(initial)?.columns).toBe(240);
   });
 
   it('provides a distinct built-in preset library and validates imported preset JSON', () => {
