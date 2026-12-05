@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist-main/
+dist-renderer/
+dist/
+release/
+
+# Generated installer artwork (scripts/generate-installer-assets.mjs)
+build/installerSidebar.bmp
+build/uninstallerSidebar.bmp
+build/installerHeader.bmp
+
+# Local caches / OS
+*.log
+.DS_Store
+Thumbs.db
