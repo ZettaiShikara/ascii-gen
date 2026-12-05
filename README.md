@@ -1,122 +1,57 @@
 # ASCII Gen
 
-Real-time, GPU-accelerated 3D ASCII art generator for Windows. Pick a 3D shape, drop in a 3D model, image, video, or webcam feed, customize characters, color palettes, and CRT post-effects, and export high-resolution PNGs, text, looping animations, offline `.html` live wallpapers, or apply directly as your Windows desktop wallpaper.
+[![CI](https://github.com/ZettaiShikara/ascii-gen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZettaiShikara/ascii-gen/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/ZettaiShikara/ascii-gen)](https://github.com/ZettaiShikara/ascii-gen/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-- **App Name:** ASCII Gen
-- **App ID:** `com.ZettaiShikara.ASCIIGen`
-- **Offline Ready:** All fonts (`JetBrains Mono`, `Inter`) and Three.js assets are bundled locally—no CDNs or internet connection required.
+ASCII Gen is a real-time, GPU-accelerated ASCII art studio for Windows. Turn 3D scenes, models, images, video, and webcam input into customizable ASCII visuals, then export them as images, text, animations, or live wallpapers.
 
-### Real video wallpapers (MP4 / WebM)
+**[Download the latest Windows release](https://github.com/ZettaiShikara/ascii-gen/releases/latest)**
 
-The **Wallpaper** tab now has a **Vidéo perso — MP4 / WebM** section. Click **Importer une vidéo MP4...** or drag & drop a video file (for example an anime wallpaper downloaded from moewalls) and ASCII Gen plays it looped and full-screen on your desktop behind the icons, on every display. The file is copied into the app's user data so the wallpaper keeps working even if you move the original. This is the way to use real character art (Itachi ANBU, etc.) that the ASCII 3D engine cannot draw by itself.
+## Features
 
-Video sound is supported: use the **Son du wallpaper** toggle in the Video section or the tray **Wallpaper Sound** item to mute/unmute it. Audio only plays on the primary display, so multi-monitor setups don't echo.
+- Real-time 3D ASCII rendering with a large catalog of built-in shapes and animated scenes.
+- Import 3D models (`OBJ`, `GLB`, `GLTF`, `STL`), images, animated images, and video; use a webcam as a live source.
+- Customize character sets, color palettes, lighting, materials, dithering, and CRT-style effects.
+- Export PNG images, plain text, looping GIFs, MP4/WebM video, and self-contained HTML wallpapers.
+- Apply ASCII scenes or personal MP4/WebM videos as Windows desktop wallpapers, including multi-monitor setups.
+- Bundled fonts and rendering assets work offline; internet is only needed for downloads and update checks.
 
----
+Short demos: [Blooming Lotus](examples/blooming-lotus-ascii.mp4) · [Cyber Pendulum](examples/cyber-pendulum-ascii.mp4) · [Fireworks](examples/fireworks-ascii.mp4)
 
-## 1. Installing Node.js
+## Install
 
-If you don't have Node.js installed yet:
+1. Download **ASCII-Gen-Setup** from the [latest release](https://github.com/ZettaiShikara/ascii-gen/releases/latest) and run it.
+2. Or download **ASCII-Gen-Portable** to run the app without installing it.
 
-1. Download the **Node.js LTS** Windows installer (`.msi`, 64-bit) from [https://nodejs.org](https://nodejs.org).
-2. Run the installer with the default options (make sure **"Add to PATH"** is checked).
-3. Open **PowerShell** or **Command Prompt** and verify it works:
-   ```powershell
-   node -v
-   npm -v
-   ```
-   *(Recommended: Node.js 20 LTS or 22 LTS. Note: On Node.js 26, if `npm install` ever leaves `node_modules/electron/dist/electron.exe` missing, run `Expand-Archive` on the cached Electron zip or use Node 22 LTS.)*
+The Windows builds are currently unsigned, so Windows SmartScreen may show a publisher warning. Only download installers from this project's official [GitHub Releases](https://github.com/ZettaiShikara/ascii-gen/releases) page.
 
----
+## Development
 
-## 2. Running the App Locally
-
-Open a terminal inside the project folder (`ASCII Gen`):
+To run the app from source, install [Node.js 22 LTS](https://nodejs.org/) and open a terminal in the cloned repository:
 
 ```powershell
-# 1. Install project dependencies (only needed once)
-npm install
-
-# 2. Run in development mode (hot reload + Electron window)
+npm ci
 npm run dev
 ```
 
-To run the compiled production build locally without hot reload:
+Run the checks and build a Windows installer:
 
 ```powershell
-npm start
-```
-
-To run unit tests:
-
-```powershell
-npm test
-```
-
----
-
-## 3. Building the Windows Installer (`.exe`)
-
-To compile TypeScript, bundle the renderer, and build the Windows x64 NSIS installer:
-
-```powershell
+npm run verify
 npm run dist
 ```
 
-### Where the Output File Appears
+`npm run dist` writes the setup and portable installers to `release/`. It cleans that folder first. Other available targets are `npm run dist:portable`, `npm run dist:msi`, and `npm run dist:appx`; the latter two require additional Windows tooling.
 
-After `npm run dist` finishes, your installer is located at:
+## Updates and signing
 
-```
-release\ASCII-Gen-Setup-2.8.3.exe
-```
+The app checks the GitHub Releases feed for updates. Releases should include the installer, `latest.yml`, and the setup `.blockmap` file generated by electron-builder. Local builds are unsigned by default, so Windows may display a SmartScreen publisher warning.
 
-A single-file **portable** build is also produced at `release\ASCII-Gen-Portable-2.8.3.exe`, plus an unpacked folder at `release\win-unpacked\ASCII Gen.exe` for quick local testing. `release/` is cleaned (`npm run clean`) before each `dist`/`dist:*` build so only the latest artifacts remain.
+## License
 
-The NSIS installer lets you choose the installation directory, offers a language selector, creates Start Menu and Desktop shortcuts, registers optional `.obj` / `.glb` / `.gltf` / `.stl` file associations, ships the MIT license page, uses custom installer/uninstaller artwork, runs as `asInvoker` (no admin requested), supports smaller differential updates (`.blockmap` + `latest.yml`), and includes a standard Windows uninstaller. See `electron-builder.config.cjs`.
+ASCII Gen is released under the [MIT License](LICENSE).
 
-Additional targets:
-```powershell
-npm run dist:portable   # portable .exe only
-npm run dist:msi        # Windows Installer (.msi, needs WiX; downloaded automatically)
-npm run dist:appx       # Windows Store .appx (needs Windows SDK; unsigned "Windows Store only build")
-npm run dist:publish    # npm run dist + `--publish always` (requires `publish` provider credentials, e.g. GitHub token)
-```
+## Support
 
-**Auto-update:** the app ships `electron-updater`. A packaged build emits `app-update.yml` + `latest.yml`, checks the configured `publish` feed (default GitHub `ZettaiShikara/ascii-gen` releases) on startup, downloads updates, and exposes `quitAndInstall` / `onUpdateDownloaded`; `npm run dist` does **not** publish unless `--publish` is passed (`npm run dist:publish`). On Windows, update signature verification is tied to code signing (`verifyUpdateCodeSignature` when Azure signing is enabled).
-
----
-
-## 4. Replacing the Placeholder App Icon
-
-A placeholder multi-resolution icon (`16×16`, `32×32`, `48×48`, `256×256`) is located at:
-
-```
-build\icon.ico
-```
-
-To use your own custom icon:
-1. Create a `256×256` (or multi-size) `.ico` file (for example, export a `256×256` PNG and convert it to `.ico`).
-2. Replace `build\icon.ico` with your file (keep the exact filename `icon.ico`).
-3. Re-run `npm run dist` so the new icon is embedded into `ASCII Gen.exe` and the installer.
-
-*(You can also re-generate the default placeholder icon anytime by running `node scripts/generate-icon.mjs`.)*
-
----
-
-## 5. Code Signing & Windows SmartScreen Warning
-
-### What is Windows SmartScreen?
-When you build a `.exe` locally without a commercial code-signing certificate and share it with others, Windows Defender SmartScreen may show a blue **"Windows protected your PC"** popup the first time someone runs it. This happens because Windows hasn't seen a cryptographic publisher signature or download reputation yet—it does **not** mean the app is unsafe. Users can click **More info → Run anyway** on an unsigned local build.
-
-### How Azure Artifact Signing Works in This Project
-[electron-builder.config.cjs](electron-builder.config.cjs) is pre-configured for **Azure Artifact Signing** (`win.azureSignOptions`):
-
-- **Local unsigned builds (default):** If the Azure signing environment variables are **not** set, `signExecutable` is automatically set to `false` so `npm run dist` completes cleanly with no errors.
-- **Signed release builds:** Set these environment variables (plus your Microsoft Entra ID credentials `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`) before running `npm run dist`:
-  - `AZURE_SIGN_ENDPOINT` — Azure Trusted Signing endpoint URI (for your region)
-  - `AZURE_CODE_SIGNING_ACCOUNT` — Your Trusted Signing account name
-  - `AZURE_CODE_SIGNING_PROFILE` — Your Certificate Profile name
-  - `AZURE_SIGN_PUBLISHER` — Exact publisher subject name on your certificate
-
-When all four variables are present, `electron-builder` automatically signs `ASCII Gen.exe`, the uninstaller, and the setup `.exe`.
+Found a bug or have an idea? [Open an issue](https://github.com/ZettaiShikara/ascii-gen/issues).
