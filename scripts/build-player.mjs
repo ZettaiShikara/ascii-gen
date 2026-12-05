@@ -47,6 +47,7 @@ export const LIVE_WALLPAPER_PLAYER_JS = ${JSON.stringify(jsCode)};
     } catch {
       // The bundle will be reported as missing below.
     }
+    existing = existing.replace(/\r\n/g, '\n');
     if (existing !== tsContent) {
       throw new Error(
         'Live wallpaper bundle is stale. Run "npm run build:player" and commit the generated output.',
