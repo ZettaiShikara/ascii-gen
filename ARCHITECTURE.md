@@ -30,7 +30,7 @@ Shared `ascii/palette.ts` (`resolvePaletteColors`, `DITHER_INDEX`) and
 (image/video/webcam/GIF/WebP/APNG/AVIF/SVG/TGA/Netpbm; relief), `mediaDecoders`,
 `materialManager`, `dispose`.
 
-Optional Pixabay photo search runs in the Electron main process (`main/pixabay.ts`).
+Optional Pixabay photo and illustration search runs in the Electron main process (`main/pixabay.ts`).
 The renderer receives validated photo metadata, downloads selected results through
 IPC, then imports them through the standard image pipeline. Encrypted API-key storage
 and a 24-hour search cache live under Electron `userData`.

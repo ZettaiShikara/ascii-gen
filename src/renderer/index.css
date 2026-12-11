@@ -668,6 +668,17 @@ body,
   font-size: 11px;
 }
 
+.pixabay-quick-searches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pixabay-quick-searches .btn {
+  padding: 6px 9px;
+  font-size: 11px;
+}
+
 .pixabay-key-actions {
   display: flex;
   align-items: center;

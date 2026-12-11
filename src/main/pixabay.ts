@@ -10,6 +10,7 @@ const SEARCH_PAGE_SIZE = 20;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 export type PixabayOrientation = 'all' | 'horizontal' | 'vertical';
+export type PixabayImageType = 'photo' | 'illustration' | 'all';
 
 export interface PixabayPhotoResult {
   id: number;
@@ -129,8 +130,12 @@ async function loadPixabayApiKey(): Promise<string> {
   }
 }
 
-function cacheKey(query: string, orientation: PixabayOrientation): string {
-  return JSON.stringify([query.toLocaleLowerCase(), orientation, 'fr', SEARCH_PAGE_SIZE]);
+function cacheKey(
+  query: string,
+  orientation: PixabayOrientation,
+  imageType: PixabayImageType,
+): string {
+  return JSON.stringify([query.toLocaleLowerCase(), orientation, imageType, 'en', SEARCH_PAGE_SIZE]);
 }
 
 async function readSearchCache(): Promise<SearchCacheFile> {
@@ -187,8 +192,8 @@ function sanitizeCacheEntry(value: unknown): SearchCacheEntry | null {
     if (
       !id ||
       !isHttpsPixabayUrl(photo.pageUrl, 'pixabay.com', '/') ||
-      !isHttpsPixabayUrl(photo.previewUrl, 'cdn.pixabay.com', '/photo/') ||
-      !isHttpsPixabayUrl(downloadUrl, 'pixabay.com', '/get/') ||
+      !isPixabayPreviewUrl(photo.previewUrl) ||
+      !isPixabayDownloadUrl(downloadUrl) ||
       typeof photo.user !== 'string' ||
       typeof photo.tags !== 'string' ||
       typeof photo.width !== 'number' ||
@@ -243,6 +248,21 @@ function isHttpsPixabayUrl(value: unknown, host: string, pathPrefix: string): va
   }
 }
 
+function isPixabayDownloadUrl(value: unknown): value is string {
+  return (
+    isHttpsPixabayUrl(value, 'pixabay.com', '/get/') ||
+    (isHttpsPixabayUrl(value, 'cdn.pixabay.com', '/') &&
+      /\.(?:jpe?g|png|webp)$/i.test(new URL(value).pathname))
+  );
+}
+
+function isPixabayPreviewUrl(value: unknown): value is string {
+  return (
+    isHttpsPixabayUrl(value, 'cdn.pixabay.com', '/') &&
+    /\.(?:jpe?g|png|webp)$/i.test(new URL(value).pathname)
+  );
+}
+
 function boundedText(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
@@ -252,8 +272,8 @@ function sanitizeHit(hit: PixabayApiHit): CachedPhoto | null {
   if (
     !id ||
     !isHttpsPixabayUrl(hit.pageURL, 'pixabay.com', '/') ||
-    !isHttpsPixabayUrl(hit.previewURL, 'cdn.pixabay.com', '/photo/') ||
-    !isHttpsPixabayUrl(hit.webformatURL, 'pixabay.com', '/get/')
+    !isPixabayPreviewUrl(hit.previewURL) ||
+    !isPixabayDownloadUrl(hit.webformatURL)
   ) {
     return null;
   }
@@ -291,6 +311,7 @@ function rememberDownloadUrls(photos: CachedPhoto[]): void {
 export async function searchPixabayPhotos(
   rawQuery: string,
   orientationValue: string,
+  imageTypeValue: string,
 ): Promise<PixabaySearchResult> {
   const query = rawQuery.trim().slice(0, 100);
   if (!query) throw new Error('Enter something to search for.');
@@ -298,7 +319,11 @@ export async function searchPixabayPhotos(
     orientationValue === 'horizontal' || orientationValue === 'vertical'
       ? orientationValue
       : 'all';
-  const key = cacheKey(query, orientation);
+  const imageType: PixabayImageType =
+    imageTypeValue === 'illustration' || imageTypeValue === 'all'
+      ? imageTypeValue
+      : 'photo';
+  const key = cacheKey(query, orientation, imageType);
   const cache = await readSearchCache();
   const cached = cache.entries[key];
   const now = Date.now();
@@ -315,8 +340,8 @@ export async function searchPixabayPhotos(
   const url = new URL('https://pixabay.com/api/');
   url.searchParams.set('key', apiKey);
   url.searchParams.set('q', query);
-  url.searchParams.set('lang', 'fr');
-  url.searchParams.set('image_type', 'photo');
+  url.searchParams.set('lang', 'en');
+  url.searchParams.set('image_type', imageType);
   url.searchParams.set('orientation', orientation);
   url.searchParams.set('safesearch', 'true');
   url.searchParams.set('per_page', String(SEARCH_PAGE_SIZE));
@@ -401,7 +426,7 @@ async function readLimitedBody(response: Response, maxBytes: number): Promise<Ui
 export async function downloadPixabayPhoto(photoId: number): Promise<PixabayImagePayload> {
   if (!Number.isSafeInteger(photoId) || photoId <= 0) throw new Error('Invalid Pixabay photo.');
   const imageUrl = downloadUrlsById.get(photoId);
-  if (!imageUrl || !isHttpsPixabayUrl(imageUrl, 'pixabay.com', '/get/')) {
+  if (!imageUrl || !isPixabayDownloadUrl(imageUrl)) {
     throw new Error('Search for this photo again before importing it.');
   }
 
@@ -420,10 +445,9 @@ export async function downloadPixabayPhoto(photoId: number): Promise<PixabayImag
     const location = response.headers.get('location');
     if (!location || redirects === 2) throw new Error('Pixabay photo link could not be followed.');
     url = new URL(location, url);
-    const allowed =
-      isHttpsPixabayUrl(url.toString(), 'pixabay.com', '/get/') ||
-      isHttpsPixabayUrl(url.toString(), 'cdn.pixabay.com', '/photo/');
-    if (!allowed) throw new Error('Pixabay returned an unexpected photo link.');
+    if (!isPixabayDownloadUrl(url.toString())) {
+      throw new Error('Pixabay returned an unexpected photo link.');
+    }
   }
   if (!response) throw new Error('Pixabay returned an empty image response.');
   if (!response.ok) throw new Error(`Photo download failed (HTTP ${response.status}).`);

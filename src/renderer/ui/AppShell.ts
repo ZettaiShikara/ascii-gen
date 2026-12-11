@@ -405,8 +405,8 @@ export function mountApp(root: HTMLElement): () => void {
                 />
 
                 <details id="pixabay-online-photos" class="online-photos">
-                  <summary>Browse free photos online</summary>
-                  <div class="status-note">Search Pixabay, then import a photo into the usual image pipeline. Search results are cached for 24 hours.</div>
+                  <summary>Browse photos &amp; illustrations online</summary>
+                  <div class="status-note">Search Pixabay photos or illustrations and import an image into ASCII Gen. Search results are cached for 24 hours.</div>
                   <div class="pixabay-key-row">
                     <input id="pixabay-key-input" class="text-input" type="password" maxlength="128" autocomplete="off" placeholder="Pixabay API key" aria-label="Pixabay API key" />
                     <button id="pixabay-save-key" type="button" class="btn">Save</button>
@@ -417,16 +417,25 @@ export function mountApp(root: HTMLElement): () => void {
                   </div>
                   <div class="status-note">Your key stays on this PC in Windows-encrypted storage. <a id="pixabay-get-key" href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer">Get a free Pixabay API key</a>.</div>
                   <div class="pixabay-search-row">
-                    <input id="pixabay-query" class="text-input" type="search" maxlength="100" placeholder="Search photos…" aria-label="Search Pixabay photos" />
+                    <input id="pixabay-query" class="text-input" type="search" maxlength="100" placeholder="Search photos or illustrations…" aria-label="Search Pixabay images" />
                     <button id="pixabay-search" type="button" class="btn primary">Search</button>
                   </div>
+                  <select id="pixabay-image-type" class="select-input" aria-label="Image type">
+                    <option value="photo">Photos</option>
+                    <option value="illustration">Illustrations</option>
+                    <option value="all">All image types</option>
+                  </select>
                   <select id="pixabay-orientation" class="select-input" aria-label="Photo orientation">
                     <option value="all">Any orientation</option>
                     <option value="horizontal">Landscape</option>
                     <option value="vertical">Portrait</option>
                   </select>
+                  <div class="pixabay-quick-searches" aria-label="Quick searches">
+                    <button type="button" class="btn" data-pixabay-query="anime girl">Anime girls</button>
+                    <button type="button" class="btn" data-pixabay-query="anime portrait">Anime portraits</button>
+                  </div>
                   <div id="pixabay-search-status" class="status-note" role="status" aria-live="polite">Add your key to search.</div>
-                  <a id="pixabay-source-link" class="pixabay-source-link" href="https://pixabay.com/" target="_blank" rel="noreferrer">Photos provided by Pixabay</a>
+                  <a id="pixabay-source-link" class="pixabay-source-link" href="https://pixabay.com/" target="_blank" rel="noreferrer">Images provided by Pixabay</a>
                   <div id="pixabay-results" class="pixabay-results" aria-live="polite"></div>
                 </details>
 
@@ -1244,6 +1253,7 @@ export function mountApp(root: HTMLElement): () => void {
   const pixabayKeyStatus = root.querySelector<HTMLElement>('#pixabay-key-status')!;
   const pixabayGetKeyLink = root.querySelector<HTMLAnchorElement>('#pixabay-get-key')!;
   const pixabayQueryInput = root.querySelector<HTMLInputElement>('#pixabay-query')!;
+  const pixabayImageType = root.querySelector<HTMLSelectElement>('#pixabay-image-type')!;
   const pixabayOrientation = root.querySelector<HTMLSelectElement>('#pixabay-orientation')!;
   const pixabaySearchBtn = root.querySelector<HTMLButtonElement>('#pixabay-search')!;
   const pixabaySearchStatus = root.querySelector<HTMLElement>('#pixabay-search-status')!;
@@ -2600,7 +2610,7 @@ export function mountApp(root: HTMLElement): () => void {
       const credit = document.createElement('button');
       credit.type = 'button';
       credit.className = 'pixabay-photo-credit';
-      credit.textContent = `Photo by ${photo.user} · Pixabay`;
+      credit.textContent = `Image by ${photo.user} · Pixabay`;
       credit.title = 'Open the photo page and contributor credit on Pixabay';
       credit.addEventListener('click', () => openPixabayLink(photo.pageUrl));
 
@@ -2610,7 +2620,7 @@ export function mountApp(root: HTMLElement): () => void {
       importButton.textContent = 'Import photo';
       importButton.addEventListener('click', async () => {
         importButton.disabled = true;
-        pixabaySearchStatus.textContent = `Downloading photo by ${photo.user}…`;
+        pixabaySearchStatus.textContent = `Downloading image by ${photo.user}…`;
         pixabaySearchStatus.classList.remove('error');
         try {
           const downloaded = await pixabayApi?.downloadPixabayPhoto(photo.id);
@@ -2619,7 +2629,7 @@ export function mountApp(root: HTMLElement): () => void {
           new Uint8Array(buffer).set(downloaded.bytes);
           const file = new File([buffer], downloaded.name, { type: downloaded.mimeType });
           if (await handleIncomingFile(file)) {
-            pixabaySearchStatus.textContent = `Imported photo by ${photo.user}. Credit: Pixabay.`;
+            pixabaySearchStatus.textContent = `Imported image by ${photo.user}. Credit: Pixabay.`;
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Could not import that photo.';
@@ -2649,12 +2659,17 @@ export function mountApp(root: HTMLElement): () => void {
     pixabaySearchStatus.classList.remove('error');
     try {
       const orientation = pixabayOrientation.value as 'all' | 'horizontal' | 'vertical';
-      const result = await pixabayApi?.searchPixabayPhotos(pixabayQueryInput.value, orientation);
+      const imageType = pixabayImageType.value as 'photo' | 'illustration' | 'all';
+      const result = await pixabayApi?.searchPixabayPhotos(
+        pixabayQueryInput.value,
+        orientation,
+        imageType,
+      );
       if (!result) throw new Error('Pixabay search is unavailable.');
       renderPixabayPhotos(result.photos);
       pixabaySearchStatus.textContent = result.photos.length
         ? `Showing ${result.photos.length} of ${result.total.toLocaleString()} photos.`
-        : 'No photos found. Try a different search.';
+        : 'No images found. Try a different search.';
     } catch (error) {
       pixabayResults.replaceChildren();
       pixabaySearchStatus.textContent = error instanceof Error ? error.message : 'Pixabay search failed.';
@@ -2665,6 +2680,13 @@ export function mountApp(root: HTMLElement): () => void {
     }
   };
   pixabaySearchBtn.addEventListener('click', () => void runPixabaySearch());
+  root.querySelectorAll<HTMLButtonElement>('[data-pixabay-query]').forEach((button) => {
+    button.addEventListener('click', () => {
+      pixabayQueryInput.value = button.dataset.pixabayQuery ?? '';
+      pixabayImageType.value = 'illustration';
+      void runPixabaySearch();
+    });
+  });
   pixabayQueryInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();

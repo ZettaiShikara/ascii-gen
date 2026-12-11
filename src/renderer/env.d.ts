@@ -98,6 +98,7 @@ export interface AsciiGenApi {
   searchPixabayPhotos: (
     query: string,
     orientation: 'all' | 'horizontal' | 'vertical',
+    imageType: 'photo' | 'illustration' | 'all',
   ) => Promise<{ total: number; photos: PixabayPhotoResult[] }>;
   downloadPixabayPhoto: (photoId: number) => Promise<PixabayImagePayload>;
   openPixabayPage: (url: string) => Promise<void>;

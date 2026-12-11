@@ -359,12 +359,12 @@ function registerIpcHandlers(): void {
     await clearPixabayApiKey();
   });
 
-  ipcMain.handle('ascii-gen:search-pixabay-photos', async (event, query: unknown, orientation: unknown) => {
+  ipcMain.handle('ascii-gen:search-pixabay-photos', async (event, query: unknown, orientation: unknown, imageType: unknown) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    if (typeof query !== 'string' || typeof orientation !== 'string') {
+    if (typeof query !== 'string' || typeof orientation !== 'string' || typeof imageType !== 'string') {
       throw new Error('Invalid Pixabay search request.');
     }
-    return searchPixabayPhotos(query, orientation);
+    return searchPixabayPhotos(query, orientation, imageType);
   });
 
   ipcMain.handle('ascii-gen:download-pixabay-photo', async (event, photoId: unknown) => {

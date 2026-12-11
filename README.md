@@ -12,7 +12,7 @@ ASCII Gen is a real-time, GPU-accelerated ASCII art studio for Windows. Turn 3D 
 
 - Real-time 3D ASCII rendering with a large catalog of built-in shapes and animated scenes.
 - Import 3D models (`OBJ`, `GLB`, `GLTF`, `STL`), images, animated images, and video; use a webcam as a live source.
-- Optionally search Pixabay photos and import selected images directly into the ASCII renderer.
+- Optionally search Pixabay photos and illustrations, including one-click anime-girl searches, then import selected images directly into the ASCII renderer.
 - Customize character sets, color palettes, lighting, materials, dithering, and CRT-style effects.
 - Export PNG images, plain text, looping GIFs, MP4/WebM video, and self-contained HTML wallpapers.
 - Save and reopen `.asciigen` projects with rendering settings and an embedded image, video, or 3D model.
@@ -27,7 +27,7 @@ Use **File → Save Project** to save the current settings and, when using an im
 
 ### Online photos
 
-Open **Image, GIF & Video → Browse free photos online** to search Pixabay. The feature needs a free API key from the [Pixabay API page](https://pixabay.com/api/docs/); add it in the app. ASCII Gen stores the key encrypted with Windows secure storage, keeps search results locally for 24 hours, and only sends a search when you ask it to. Photo results show their Pixabay source and contributor credit. An imported image then works like any other local image, including project embedding.
+Open **Image, GIF & Video → Browse photos & illustrations online** to search Pixabay. The **Anime girls** and **Anime portraits** shortcuts search illustrations with safe search enabled. The feature needs a free API key from the [Pixabay API page](https://pixabay.com/api/docs/); add it in the app. ASCII Gen stores the key encrypted with Windows secure storage, keeps search results locally for 24 hours, and only sends a search when you ask it to. Results show their Pixabay source and contributor credit. An imported image then works like any other local image, including project embedding.
 
 ## Install
 

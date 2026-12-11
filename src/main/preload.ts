@@ -100,6 +100,7 @@ export interface AsciiGenApi {
   searchPixabayPhotos: (
     query: string,
     orientation: 'all' | 'horizontal' | 'vertical',
+    imageType: 'photo' | 'illustration' | 'all',
   ) => Promise<{ total: number; photos: PixabayPhotoResult[] }>;
   downloadPixabayPhoto: (photoId: number) => Promise<PixabayImagePayload>;
   openPixabayPage: (url: string) => Promise<void>;
@@ -139,8 +140,8 @@ const api: AsciiGenApi = {
   getPixabayKeyStatus: () => ipcRenderer.invoke('ascii-gen:pixabay-key-status'),
   savePixabayApiKey: (key) => ipcRenderer.invoke('ascii-gen:save-pixabay-key', key),
   clearPixabayApiKey: () => ipcRenderer.invoke('ascii-gen:clear-pixabay-key'),
-  searchPixabayPhotos: (query, orientation) =>
-    ipcRenderer.invoke('ascii-gen:search-pixabay-photos', query, orientation),
+  searchPixabayPhotos: (query, orientation, imageType) =>
+    ipcRenderer.invoke('ascii-gen:search-pixabay-photos', query, orientation, imageType),
   downloadPixabayPhoto: (photoId) =>
     ipcRenderer.invoke('ascii-gen:download-pixabay-photo', photoId),
   openPixabayPage: (url) => ipcRenderer.invoke('ascii-gen:open-pixabay-page', url),
