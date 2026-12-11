@@ -4,6 +4,8 @@ All notable changes to **ASCII Gen** are documented in this file.
 
 ## [Unreleased]
 
+## [2.8.6] - 2026-12-11
+
 ### Added
 - Added optional Pixabay photo and illustration search, including one-click safe-search anime queries, with direct image import, contributor credits, 24-hour result caching, and an API key stored with Windows secure storage.
 - Added a startup recovery screen with expandable technical details and a retry action.
@@ -13,6 +15,9 @@ All notable changes to **ASCII Gen** are documented in this file.
 - Reduced peak memory during high-resolution renders by flipping readback pixels in place and cleaning up partially allocated GPU render targets.
 - Capped offscreen export renders at 35 megapixels and show a readable error above that size to avoid extreme memory spikes.
 - Validate saved and imported shape IDs, animation IDs, and color values before applying them.
+
+### Changed
+- Bump the app version to 2.8.6.
 
 ## [2.8.5] - 2026-12-05
 
