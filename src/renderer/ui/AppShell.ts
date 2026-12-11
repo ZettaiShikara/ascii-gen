@@ -414,6 +414,8 @@ export function mountApp(root: HTMLElement): () => void {
                       <option value="nasa">NASA · space image library</option>
                       <option value="artic">Art Institute of Chicago · public-domain art</option>
                       <option value="met">The Met · Open Access art</option>
+                      <option value="cleveland">Cleveland Museum of Art · CC0 art</option>
+                      <option value="openverse">Openverse · openly licensed images</option>
                       <option value="pinterest">Pinterest · open search</option>
                     </select>
                   </label>
@@ -2541,7 +2543,7 @@ export function mountApp(root: HTMLElement): () => void {
   };
 
   const pixabayApi = window.asciiGen;
-  type OnlineSource = 'pixabay' | 'wikimedia' | 'nasa' | 'artic' | 'met' | 'pinterest';
+  type OnlineSource = 'pixabay' | 'wikimedia' | 'nasa' | 'artic' | 'met' | 'cleveland' | 'openverse' | 'pinterest';
   type OnlinePhoto = {
     id: string;
     pageUrl: string;
@@ -2570,6 +2572,14 @@ export function mountApp(root: HTMLElement): () => void {
     met: {
       label: 'The Met', home: 'https://www.metmuseum.org/art/collection/', keyPage: '',
       description: 'Results are filtered to The Met Open Access items marked public domain (CC0).',
+    },
+    cleveland: {
+      label: 'Cleveland Museum of Art', home: 'https://clevelandart.org/open-access', keyPage: '',
+      description: 'Results are filtered to works the museum marks CC0. The collection data and images are offered for unrestricted reuse.',
+    },
+    openverse: {
+      label: 'Openverse', home: 'https://openverse.org/', keyPage: '',
+      description: 'Search openly licensed images. Check each source page for the license terms, creator credit, and reuse conditions.',
     },
     pinterest: {
       label: 'Pinterest', home: 'https://www.pinterest.com/', keyPage: '',

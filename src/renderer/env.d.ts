@@ -98,7 +98,7 @@ export interface OnlineMediaPhoto {
   license: string;
 }
 
-export type OnlineMediaProvider = 'wikimedia' | 'nasa' | 'artic' | 'met';
+export type OnlineMediaProvider = 'wikimedia' | 'nasa' | 'artic' | 'met' | 'cleveland' | 'openverse';
 
 export interface AsciiGenApi {
   getPlatform: () => string;

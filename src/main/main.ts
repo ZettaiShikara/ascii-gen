@@ -118,8 +118,8 @@ function setupWebContentsSecurity(): void {
 function setupContentSecurityPolicy(): void {
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     const csp = isDev
-      ? "default-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; script-src 'self' 'unsafe-inline' http://127.0.0.1:5173; style-src 'self' 'unsafe-inline' http://127.0.0.1:5173; img-src 'self' data: blob: http://127.0.0.1:5173 https://cdn.pixabay.com https://upload.wikimedia.org https://images-assets.nasa.gov https://www.artic.edu https://images.metmuseum.org; font-src 'self' data: http://127.0.0.1:5173; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';"
-      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.pixabay.com https://upload.wikimedia.org https://images-assets.nasa.gov https://www.artic.edu https://images.metmuseum.org; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests;";
+      ? "default-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; script-src 'self' 'unsafe-inline' http://127.0.0.1:5173; style-src 'self' 'unsafe-inline' http://127.0.0.1:5173; img-src 'self' data: blob: http://127.0.0.1:5173 https://cdn.pixabay.com https://upload.wikimedia.org https://images-assets.nasa.gov https://www.artic.edu https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.openverse.org; font-src 'self' data: http://127.0.0.1:5173; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';"
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.pixabay.com https://upload.wikimedia.org https://images-assets.nasa.gov https://www.artic.edu https://images.metmuseum.org https://openaccess-cdn.clevelandart.org https://api.openverse.org; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests;";
 
     callback({
       responseHeaders: {
@@ -152,7 +152,7 @@ const MAX_WALLPAPER_PNG_BYTES = 128 * 1024 * 1024;
 const MAX_WALLPAPER_HTML_BYTES = 32 * 1024 * 1024;
 const MAX_CLIPBOARD_BYTES = 1024 * 1024;
 const approvedVideoWallpaperPaths = new Set<string>();
-const ONLINE_MEDIA_PROVIDERS = new Set<OnlineMediaProvider>(['wikimedia', 'nasa', 'artic', 'met']);
+const ONLINE_MEDIA_PROVIDERS = new Set<OnlineMediaProvider>(['wikimedia', 'nasa', 'artic', 'met', 'cleveland', 'openverse']);
 
 function isOnlineMediaProvider(value: unknown): value is OnlineMediaProvider {
   return typeof value === 'string' && ONLINE_MEDIA_PROVIDERS.has(value as OnlineMediaProvider);

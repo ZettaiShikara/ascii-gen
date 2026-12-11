@@ -1,4 +1,4 @@
-export type OnlineMediaProvider = 'wikimedia' | 'nasa' | 'artic' | 'met';
+export type OnlineMediaProvider = 'wikimedia' | 'nasa' | 'artic' | 'met' | 'cleveland' | 'openverse';
 
 export interface OnlineMediaPhoto {
   id: string;
@@ -36,6 +36,8 @@ const API_HOSTS: Record<OnlineMediaProvider, string> = {
   nasa: 'images-api.nasa.gov',
   artic: 'api.artic.edu',
   met: 'collectionapi.metmuseum.org',
+  cleveland: 'openaccess-api.clevelandart.org',
+  openverse: 'api.openverse.org',
 };
 
 const PAGE_HOSTS: Record<OnlineMediaProvider, string> = {
@@ -43,6 +45,8 @@ const PAGE_HOSTS: Record<OnlineMediaProvider, string> = {
   nasa: 'images.nasa.gov',
   artic: 'www.artic.edu',
   met: 'www.metmuseum.org',
+  cleveland: 'clevelandart.org',
+  openverse: 'api.openverse.org',
 };
 
 function safeText(value: unknown, fallback: string, limit = 180): string {
@@ -57,6 +61,16 @@ function checkedUrl(raw: unknown, host: string): string | null {
     return url.protocol === 'https:' && url.hostname === host && !url.port && !url.username && !url.password
       ? url.href
       : null;
+  } catch {
+    return null;
+  }
+}
+
+function checkedExternalHttpsUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password ? url.href : null;
   } catch {
     return null;
   }
@@ -81,18 +95,26 @@ async function fetchJson<T>(rawUrl: string, host: string, userAgent = 'ASCII-Gen
   }
 }
 
-function remember(provider: OnlineMediaProvider, photos: OnlineMediaPhoto[], host: string): OnlineMediaPhoto[] {
+function remember(
+  provider: OnlineMediaProvider,
+  photos: OnlineMediaPhoto[],
+  host: string,
+  downloadUrlFor: (photo: OnlineMediaPhoto) => string = (photo) => photo.previewUrl,
+): OnlineMediaPhoto[] {
   for (const key of downloads.keys()) {
     if (key.startsWith(`${provider}:`)) downloads.delete(key);
   }
   for (const photo of photos) {
     const url = checkedUrl(photo.previewUrl, host);
-    const pageUrl = checkedUrl(photo.pageUrl, PAGE_HOSTS[provider]);
-    if (!url || !pageUrl || !photo.id) continue;
+    const downloadUrl = checkedUrl(downloadUrlFor(photo), host);
+    const pageUrl = provider === 'openverse'
+      ? checkedExternalHttpsUrl(photo.pageUrl)
+      : checkedUrl(photo.pageUrl, PAGE_HOSTS[provider]);
+    if (!url || !downloadUrl || !pageUrl || !photo.id) continue;
     photo.previewUrl = url;
     photo.pageUrl = pageUrl;
     downloads.set(`${provider}:${photo.id}`, {
-      url,
+      url: downloadUrl,
       name: `${provider}-${photo.id}.jpg`,
       host,
     });
@@ -221,6 +243,71 @@ async function searchMet(query: string): Promise<OnlineMediaSearchResult> {
   return { total: Math.max(0, search.total ?? photos.length), photos: remember('met', photos, 'images.metmuseum.org') };
 }
 
+async function searchCleveland(query: string): Promise<OnlineMediaSearchResult> {
+  const url = new URL('https://openaccess-api.clevelandart.org/api/artworks/');
+  url.search = new URLSearchParams({ q: query, has_image: '1', cc0: '', limit: String(RESULT_LIMIT) }).toString();
+  const payload = await fetchJson<{
+    info?: { total?: number };
+    data?: Array<{
+      id?: number;
+      title?: string;
+      url?: string;
+      share_license_status?: string;
+      creators?: Array<{ description?: string }>;
+      images?: { web?: { url?: string } };
+    }>;
+  }>(url.href, API_HOSTS.cleveland);
+  const photos = (payload.data ?? []).flatMap((item) => {
+    if (!item.id || item.share_license_status !== 'CC0' || !item.images?.web?.url) return [];
+    const artists = item.creators?.map((creator) => creator.description).filter(Boolean).join(', ');
+    return [{
+      id: String(item.id),
+      pageUrl: safeText(item.url, `https://clevelandart.org/art/${item.id}`, 500),
+      previewUrl: item.images.web.url,
+      user: safeText(artists, 'Cleveland Museum of Art'),
+      tags: safeText(item.title, 'Cleveland Museum of Art artwork'),
+      license: 'CC0 · Public Domain',
+    }];
+  });
+  return {
+    total: Math.max(0, payload.info?.total ?? photos.length),
+    photos: remember('cleveland', photos, 'openaccess-cdn.clevelandart.org'),
+  };
+}
+
+async function searchOpenverse(query: string): Promise<OnlineMediaSearchResult> {
+  const url = new URL('https://api.openverse.org/v1/images/');
+  url.search = new URLSearchParams({ q: query, page_size: String(RESULT_LIMIT), mature: 'false' }).toString();
+  const payload = await fetchJson<{
+    result_count?: number;
+    results?: Array<{
+      id?: string;
+      foreign_landing_url?: string;
+      title?: string;
+      creator?: string;
+      license?: string;
+      license_version?: string;
+    }>;
+  }>(url.href, API_HOSTS.openverse);
+  const photos = (payload.results ?? []).flatMap((item) => {
+    const id = safeText(item.id, '', 50);
+    if (!/^[\da-f-]{36}$/i.test(id) || !item.foreign_landing_url) return [];
+    const version = item.license_version ? ` ${safeText(item.license_version, '', 20)}` : '';
+    return [{
+      id,
+      pageUrl: item.foreign_landing_url,
+      previewUrl: `https://api.openverse.org/v1/images/${id}/thumb/`,
+      user: safeText(item.creator, 'Creator not listed'),
+      tags: safeText(item.title, 'Openverse image'),
+      license: `${safeText(item.license, 'License varies', 30).toUpperCase()}${version} · see source page`,
+    } satisfies OnlineMediaPhoto];
+  });
+  return {
+    total: Math.max(0, payload.result_count ?? photos.length),
+    photos: remember('openverse', photos, API_HOSTS.openverse, (photo) => `${photo.previewUrl}?full_size=true`),
+  };
+}
+
 export async function searchOnlineMedia(
   provider: OnlineMediaProvider,
   rawQuery: string,
@@ -232,6 +319,8 @@ export async function searchOnlineMedia(
     case 'nasa': return searchNasa(query);
     case 'artic': return searchArtInstitute(query);
     case 'met': return searchMet(query);
+    case 'cleveland': return searchCleveland(query);
+    case 'openverse': return searchOpenverse(query);
   }
 }
 
@@ -341,7 +430,9 @@ export async function downloadOnlineMedia(provider: OnlineMediaProvider, id: str
 }
 
 export async function openOnlineMediaPage(provider: OnlineMediaProvider, rawUrl: string): Promise<string> {
-  const url = checkedUrl(rawUrl, PAGE_HOSTS[provider]);
+  const url = provider === 'openverse'
+    ? checkedExternalHttpsUrl(rawUrl)
+    : checkedUrl(rawUrl, PAGE_HOSTS[provider]);
   if (!url) throw new Error('Only official pages for this media source can be opened.');
   return url;
 }

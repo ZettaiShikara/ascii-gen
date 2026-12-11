@@ -5,7 +5,7 @@ All notable changes to **ASCII Gen** are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Added four more online image libraries: Wikimedia Commons, NASA Image and Video Library, public-domain works from the Art Institute of Chicago, and The Met Open Access collection. Added Pinterest search that opens Pinterest directly without scraping Pins.
+- Added six more online image libraries: Wikimedia Commons, NASA Image and Video Library, public-domain works from the Art Institute of Chicago, The Met Open Access collection, Cleveland Museum of Art CC0, and Openverse openly licensed images. Added Pinterest search that opens Pinterest directly without scraping Pins.
 
 ### Security
 - Validate the top-level renderer frame for privileged IPC and limit privileged actions to the main app window; the About window can only read app version information.
