@@ -118,7 +118,7 @@ module.exports = {
     uninstallerSidebar: 'build/uninstallerSidebar.bmp',
     installerHeader: 'build/installerHeader.bmp',
     include: 'build/installer.nsh',
-    // Language picker + ship the project's MIT license page.
+    // Language picker + ship the project's source license page.
     displayLanguageSelector: true,
     license: 'LICENSE',
     warningsAsErrors: false,

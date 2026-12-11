@@ -222,7 +222,7 @@ export function buildLivelyInfo(name: string): Record<string, unknown> {
     Preview: 'preview.png',
     Desc: 'ASCII Gen live wallpaper (offline HTML).',
     Author: 'ASCII Gen',
-    License: 'MIT',
+    License: 'User-defined; check source asset terms',
     Contact: '',
     Type: 1,
     FileName: 'scene.html',

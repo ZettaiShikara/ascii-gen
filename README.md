@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ZettaiShikara/ascii-gen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZettaiShikara/ascii-gen/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/ZettaiShikara/ascii-gen)](https://github.com/ZettaiShikara/ascii-gen/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Proprietary](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
 
 ASCII Gen is a real-time, GPU-accelerated ASCII art studio for Windows. Turn 3D scenes, models, images, video, and webcam input into customizable ASCII visuals, then export them as images, text, animations, or live wallpapers.
 
@@ -12,7 +12,7 @@ ASCII Gen is a real-time, GPU-accelerated ASCII art studio for Windows. Turn 3D 
 
 - Real-time 3D ASCII rendering with a large catalog of built-in shapes and animated scenes.
 - Import 3D models (`OBJ`, `GLB`, `GLTF`, `STL`), images, animated images, and video; use a webcam as a live source.
-- Optionally search Pixabay photos and illustrations, including one-click anime-girl searches, then import selected images directly into the ASCII renderer.
+- Optionally search Pixabay, Wikimedia Commons, NASA, the Art Institute of Chicago, and The Met, then import images with visible source and rights details. Pinterest opens its own search page without scraping Pins.
 - Customize character sets, color palettes, lighting, materials, dithering, and CRT-style effects.
 - Export PNG images, plain text, looping GIFs, MP4/WebM video, and self-contained HTML wallpapers.
 - Large image and wallpaper exports are limited to 35 megapixels to avoid excessive GPU and system-memory use.
@@ -61,7 +61,7 @@ The app checks the GitHub Releases feed for updates. Releases should include the
 
 ## License
 
-ASCII Gen is released under the [MIT License](LICENSE).
+ASCII Gen source revisions published on or after December 11, 2026 are proprietary. No permission is granted to copy, modify, redistribute, or make derivative works from the original ASCII Gen code. Earlier releases distributed with the MIT License remain under that license, and third-party components keep their own terms. This repository is public, so GitHub users may still view and fork it through GitHub; that platform access does not grant broader reuse rights. See [LICENSE](LICENSE).
 
 ## Support
 

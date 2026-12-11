@@ -406,18 +406,31 @@ export function mountApp(root: HTMLElement): () => void {
 
                 <details id="pixabay-online-photos" class="online-photos">
                   <summary>Browse photos &amp; illustrations online</summary>
-                  <div class="status-note">Search Pixabay photos or illustrations and import an image into ASCII Gen. Search results are cached for 24 hours.</div>
-                  <div class="pixabay-key-row">
-                    <input id="pixabay-key-input" class="text-input" type="password" maxlength="128" autocomplete="off" placeholder="Pixabay API key" aria-label="Pixabay API key" />
-                    <button id="pixabay-save-key" type="button" class="btn">Save</button>
+                  <label class="field-group">
+                    <span class="field-label">Image source</span>
+                    <select id="online-media-provider" class="select-input" aria-label="Online image source">
+                      <option value="pixabay">Pixabay · photos and illustrations</option>
+                      <option value="wikimedia">Wikimedia Commons · free media</option>
+                      <option value="nasa">NASA · space image library</option>
+                      <option value="artic">Art Institute of Chicago · public-domain art</option>
+                      <option value="met">The Met · Open Access art</option>
+                      <option value="pinterest">Pinterest · open search</option>
+                    </select>
+                  </label>
+                  <div id="online-media-source-description" class="status-note">Pixabay searches are cached for 24 hours. Importing an image also imports its source details.</div>
+                  <div id="pixabay-key-controls">
+                    <div class="pixabay-key-row">
+                      <input id="pixabay-key-input" class="text-input" type="password" maxlength="128" autocomplete="off" placeholder="Pixabay API key" aria-label="Pixabay API key" />
+                      <button id="pixabay-save-key" type="button" class="btn">Save</button>
+                    </div>
+                    <div class="pixabay-key-actions">
+                      <span id="pixabay-key-status" class="status-note">Checking saved key…</span>
+                      <button id="pixabay-remove-key" type="button" class="btn" disabled>Remove key</button>
+                    </div>
+                    <div class="status-note">Your key stays on this PC in Windows-encrypted storage. Need an account? <a id="pixabay-join" href="https://pixabay.com/accounts/register/" target="_blank" rel="noreferrer">Create one</a>. After signing in, use <a id="pixabay-get-key" href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer">Pixabay API docs</a> to find your key.</div>
                   </div>
-                  <div class="pixabay-key-actions">
-                    <span id="pixabay-key-status" class="status-note">Checking saved key…</span>
-                    <button id="pixabay-remove-key" type="button" class="btn" disabled>Remove key</button>
-                  </div>
-                  <div class="status-note">Your key stays on this PC in Windows-encrypted storage. <a id="pixabay-get-key" href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer">Get a free Pixabay API key</a>.</div>
                   <div class="pixabay-search-row">
-                    <input id="pixabay-query" class="text-input" type="search" maxlength="100" placeholder="Search photos or illustrations…" aria-label="Search Pixabay images" />
+                    <input id="pixabay-query" class="text-input" type="search" maxlength="100" placeholder="Search photos or illustrations…" aria-label="Search online images" />
                     <button id="pixabay-search" type="button" class="btn primary">Search</button>
                   </div>
                   <select id="pixabay-image-type" class="select-input" aria-label="Image type">
@@ -430,7 +443,7 @@ export function mountApp(root: HTMLElement): () => void {
                     <option value="horizontal">Landscape</option>
                     <option value="vertical">Portrait</option>
                   </select>
-                  <div class="pixabay-quick-searches" aria-label="Quick searches">
+                  <div id="pixabay-quick-searches" class="pixabay-quick-searches" aria-label="Quick searches">
                     <button type="button" class="btn" data-pixabay-query="anime girl">Anime girls</button>
                     <button type="button" class="btn" data-pixabay-query="anime portrait">Anime portraits</button>
                   </div>
@@ -1251,11 +1264,16 @@ export function mountApp(root: HTMLElement): () => void {
   const pickMediaBtn = root.querySelector<HTMLButtonElement>('#pick-media-btn')!;
   const pasteMediaBtn = root.querySelector<HTMLButtonElement>('#paste-media-btn')!;
   const mediaInput = root.querySelector<HTMLInputElement>('#media-file-input')!;
+  const onlineMediaProvider = root.querySelector<HTMLSelectElement>('#online-media-provider')!;
+  const onlineMediaSourceDescription = root.querySelector<HTMLElement>('#online-media-source-description')!;
+  const pixabayKeyControls = root.querySelector<HTMLElement>('#pixabay-key-controls')!;
+  const pixabayQuickSearches = root.querySelector<HTMLElement>('#pixabay-quick-searches')!;
   const pixabayKeyInput = root.querySelector<HTMLInputElement>('#pixabay-key-input')!;
   const pixabaySaveKeyBtn = root.querySelector<HTMLButtonElement>('#pixabay-save-key')!;
   const pixabayRemoveKeyBtn = root.querySelector<HTMLButtonElement>('#pixabay-remove-key')!;
   const pixabayKeyStatus = root.querySelector<HTMLElement>('#pixabay-key-status')!;
   const pixabayGetKeyLink = root.querySelector<HTMLAnchorElement>('#pixabay-get-key')!;
+  const pixabayJoinLink = root.querySelector<HTMLAnchorElement>('#pixabay-join')!;
   const pixabayQueryInput = root.querySelector<HTMLInputElement>('#pixabay-query')!;
   const pixabayImageType = root.querySelector<HTMLSelectElement>('#pixabay-image-type')!;
   const pixabayOrientation = root.querySelector<HTMLSelectElement>('#pixabay-orientation')!;
@@ -2264,14 +2282,18 @@ export function mountApp(root: HTMLElement): () => void {
       toasts.show(msg, 'error');
       return;
     }
-    const filePath = window.asciiGen?.getPathForFile?.(file) ?? '';
-    if (!filePath) {
+    const authorizeFile = window.asciiGen?.authorizeDroppedVideo;
+    if (!authorizeFile) {
       const msg = 'Impossible de lire le chemin du fichier. Utilise le bouton "Importer une vidéo MP4...".';
       setStatus(wpVideoStatus, msg, true);
       toasts.show(msg, 'error');
       return;
     }
-    void applyVideoPath(filePath);
+    void authorizeFile(file).then(applyVideoPath).catch((err) => {
+      const msg = err instanceof Error ? err.message : 'Impossible d\'ouvrir cette vidéo.';
+      setStatus(wpVideoStatus, msg, true);
+      toasts.show(msg, 'error');
+    });
   };
   wpVideoDrop.addEventListener('dragover', onVideoDragOver);
   wpVideoDrop.addEventListener('dragleave', onVideoDragLeave);
@@ -2519,7 +2541,63 @@ export function mountApp(root: HTMLElement): () => void {
   };
 
   const pixabayApi = window.asciiGen;
+  type OnlineSource = 'pixabay' | 'wikimedia' | 'nasa' | 'artic' | 'met' | 'pinterest';
+  type OnlinePhoto = {
+    id: string;
+    pageUrl: string;
+    previewUrl: string;
+    user: string;
+    tags: string;
+    license: string;
+  };
+  const onlineSourceInfo: Record<OnlineSource, { label: string; home: string; keyPage: string; description: string }> = {
+    pixabay: {
+      label: 'Pixabay', home: 'https://pixabay.com/', keyPage: 'https://pixabay.com/api/docs/',
+      description: 'Pixabay searches are cached for 24 hours. Importing also keeps contributor attribution.',
+    },
+    wikimedia: {
+      label: 'Wikimedia Commons', home: 'https://commons.wikimedia.org/', keyPage: '',
+      description: 'Search Wikimedia Commons. Check each file page for its specific license and attribution terms.',
+    },
+    nasa: {
+      label: 'NASA', home: 'https://images.nasa.gov/', keyPage: '',
+      description: 'Search the NASA Image and Video Library. Some items include third-party rights; check the source page.',
+    },
+    artic: {
+      label: 'Art Institute of Chicago', home: 'https://www.artic.edu/', keyPage: '',
+      description: 'Results are filtered to works marked public domain by the Art Institute of Chicago.',
+    },
+    met: {
+      label: 'The Met', home: 'https://www.metmuseum.org/art/collection/', keyPage: '',
+      description: 'Results are filtered to The Met Open Access items marked public domain (CC0).',
+    },
+    pinterest: {
+      label: 'Pinterest', home: 'https://www.pinterest.com/', keyPage: '',
+      description: 'Search opens Pinterest in your browser. ASCII Gen does not scrape or download Pins; import only images you have permission to use.',
+    },
+  };
+  const currentOnlineSource = (): OnlineSource =>
+    Object.prototype.hasOwnProperty.call(onlineSourceInfo, onlineMediaProvider.value)
+      ? onlineMediaProvider.value as OnlineSource
+      : 'pixabay';
   let pixabayKeyConfigured = false;
+  const updateOnlineSourceUi = () => {
+    const source = currentOnlineSource();
+    const info = onlineSourceInfo[source];
+    const usesPixabay = source === 'pixabay';
+    pixabayKeyControls.hidden = !usesPixabay;
+    pixabayImageType.hidden = !usesPixabay;
+    pixabayOrientation.hidden = !usesPixabay;
+    pixabayQuickSearches.hidden = !usesPixabay;
+    pixabaySearchBtn.disabled = usesPixabay && !pixabayKeyConfigured;
+    pixabaySearchBtn.textContent = source === 'pinterest' ? 'Search Pinterest' : 'Search';
+    pixabayQueryInput.placeholder = usesPixabay ? 'Search photos or illustrations…' : `Search ${info.label} images…`;
+    pixabayQueryInput.setAttribute('aria-label', `Search ${info.label} images`);
+    onlineMediaSourceDescription.textContent = info.description;
+    pixabaySourceLink.href = info.home;
+    pixabaySourceLink.textContent = source === 'pinterest' ? 'Open Pinterest search' : `Images provided by ${info.label}`;
+    pixabayGetKeyLink.href = info.keyPage || 'https://pixabay.com/api/docs/';
+  };
   const updatePixabayKeyStatus = async () => {
     try {
       const status = await pixabayApi?.getPixabayKeyStatus();
@@ -2529,29 +2607,40 @@ export function mountApp(root: HTMLElement): () => void {
         : 'No API key saved yet.';
       pixabayKeyStatus.classList.remove('error');
       pixabayRemoveKeyBtn.disabled = !pixabayKeyConfigured;
-      pixabaySearchBtn.disabled = !pixabayKeyConfigured;
-      if (!pixabayKeyConfigured) pixabaySearchStatus.textContent = 'Add your key to search.';
+      if (!pixabayKeyConfigured && currentOnlineSource() === 'pixabay') {
+        pixabaySearchStatus.textContent = 'Add your key to search.';
+      }
+      updateOnlineSourceUi();
     } catch (error) {
       pixabayKeyStatus.textContent = error instanceof Error ? error.message : 'Could not check the saved key.';
       pixabayKeyStatus.classList.add('error');
+      updateOnlineSourceUi();
     }
   };
 
-  const openPixabayLink = (url: string) => {
-    void pixabayApi?.openPixabayPage(url).catch((error: unknown) => {
-      toasts.show(error instanceof Error ? error.message : 'Could not open Pixabay.', 'error');
+  const openOnlineSourcePage = (source: OnlineSource, url: string) => {
+    const open = source === 'pixabay'
+      ? pixabayApi?.openPixabayPage(url)
+      : source === 'pinterest'
+        ? pixabayApi?.openPinterestSearch('')
+        : pixabayApi?.openOnlineMediaPage(source, url);
+    void open?.catch((error: unknown) => {
+      toasts.show(error instanceof Error ? error.message : `Could not open ${onlineSourceInfo[source].label}.`, 'error');
     });
   };
 
-  const preventPixabayNavigation = (event: MouseEvent, link: HTMLAnchorElement) => {
+  const preventSourceNavigation = (event: MouseEvent, link: HTMLAnchorElement) => {
     event.preventDefault();
-    openPixabayLink(link.href);
+    openOnlineSourcePage(currentOnlineSource(), link.href);
   };
   pixabayGetKeyLink.addEventListener('click', (event) =>
-    preventPixabayNavigation(event, pixabayGetKeyLink),
+    preventSourceNavigation(event, pixabayGetKeyLink),
+  );
+  pixabayJoinLink.addEventListener('click', (event) =>
+    preventSourceNavigation(event, pixabayJoinLink),
   );
   pixabaySourceLink.addEventListener('click', (event) =>
-    preventPixabayNavigation(event, pixabaySourceLink),
+    preventSourceNavigation(event, pixabaySourceLink),
   );
 
   pixabaySaveKeyBtn.addEventListener('click', async () => {
@@ -2591,10 +2680,9 @@ export function mountApp(root: HTMLElement): () => void {
     }
   });
 
-  const renderPixabayPhotos = (
-    photos: NonNullable<Awaited<ReturnType<NonNullable<typeof pixabayApi>['searchPixabayPhotos']>>>['photos'],
-  ) => {
+  const renderOnlinePhotos = (photos: OnlinePhoto[], source: OnlineSource) => {
     pixabayResults.replaceChildren();
+    const sourceLabel = onlineSourceInfo[source].label;
     for (const photo of photos) {
       const card = document.createElement('article');
       card.className = 'pixabay-photo-card';
@@ -2602,7 +2690,7 @@ export function mountApp(root: HTMLElement): () => void {
       const image = document.createElement('img');
       image.className = 'pixabay-photo-thumb';
       image.src = photo.previewUrl;
-      image.alt = photo.tags || `Photo by ${photo.user} on Pixabay`;
+      image.alt = photo.tags || `Image by ${photo.user} on ${sourceLabel}`;
       image.loading = 'lazy';
       image.decoding = 'async';
       image.addEventListener('error', () => {
@@ -2615,9 +2703,9 @@ export function mountApp(root: HTMLElement): () => void {
       const credit = document.createElement('button');
       credit.type = 'button';
       credit.className = 'pixabay-photo-credit';
-      credit.textContent = `Image by ${photo.user} · Pixabay`;
-      credit.title = 'Open the photo page and contributor credit on Pixabay';
-      credit.addEventListener('click', () => openPixabayLink(photo.pageUrl));
+      credit.textContent = `${photo.user} · ${sourceLabel}${photo.license ? ` · ${photo.license}` : ''}`;
+      credit.title = `Open the original page and attribution on ${sourceLabel}`;
+      credit.addEventListener('click', () => openOnlineSourcePage(source, photo.pageUrl));
 
       const importButton = document.createElement('button');
       importButton.type = 'button';
@@ -2628,13 +2716,17 @@ export function mountApp(root: HTMLElement): () => void {
         pixabaySearchStatus.textContent = `Downloading image by ${photo.user}…`;
         pixabaySearchStatus.classList.remove('error');
         try {
-          const downloaded = await pixabayApi?.downloadPixabayPhoto(photo.id);
-          if (!downloaded) throw new Error('Pixabay photo import is unavailable.');
+          const downloaded = source === 'pixabay'
+            ? await pixabayApi?.downloadPixabayPhoto(Number(photo.id))
+            : source === 'pinterest'
+              ? undefined
+              : await pixabayApi?.downloadOnlineMedia(source, photo.id);
+          if (!downloaded) throw new Error(`${sourceLabel} image import is unavailable.`);
           const buffer = new ArrayBuffer(downloaded.bytes.byteLength);
           new Uint8Array(buffer).set(downloaded.bytes);
           const file = new File([buffer], downloaded.name, { type: downloaded.mimeType });
           if (await handleIncomingFile(file)) {
-            pixabaySearchStatus.textContent = `Imported image by ${photo.user}. Credit: Pixabay.`;
+            pixabaySearchStatus.textContent = `Imported from ${sourceLabel}. Credit: ${photo.user}. ${photo.license}`;
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Could not import that photo.';
@@ -2652,52 +2744,80 @@ export function mountApp(root: HTMLElement): () => void {
     }
   };
 
-  const runPixabaySearch = async () => {
-    if (!pixabayKeyConfigured) {
+  const runOnlineSearch = async () => {
+    const source = currentOnlineSource();
+    const sourceLabel = onlineSourceInfo[source].label;
+    if (source === 'pixabay' && !pixabayKeyConfigured) {
       pixabaySearchStatus.textContent = 'Save your Pixabay API key before searching.';
       pixabaySearchStatus.classList.add('error');
       return;
     }
     pixabaySearchBtn.disabled = true;
     pixabaySearchBtn.textContent = 'Searching…';
-    pixabaySearchStatus.textContent = 'Searching Pixabay…';
+    pixabaySearchStatus.textContent = `Searching ${sourceLabel}…`;
     pixabaySearchStatus.classList.remove('error');
     try {
-      const orientation = pixabayOrientation.value as 'all' | 'horizontal' | 'vertical';
-      const imageType = pixabayImageType.value as 'photo' | 'illustration' | 'all';
-      const result = await pixabayApi?.searchPixabayPhotos(
-        pixabayQueryInput.value,
-        orientation,
-        imageType,
-      );
-      if (!result) throw new Error('Pixabay search is unavailable.');
-      renderPixabayPhotos(result.photos);
+      if (source === 'pinterest') {
+        const query = pixabayQueryInput.value.trim();
+        if (!query) throw new Error('Enter something to search for.');
+        await pixabayApi?.openPinterestSearch(query);
+        pixabayResults.replaceChildren();
+        pixabaySearchStatus.textContent = 'Pinterest opened in your browser. You can import a permitted image with Paste from Clipboard or Choose Image.';
+        return;
+      }
+      let result: { total: number; photos: OnlinePhoto[] } | undefined;
+      if (source === 'pixabay') {
+        const orientation = pixabayOrientation.value as 'all' | 'horizontal' | 'vertical';
+        const imageType = pixabayImageType.value as 'photo' | 'illustration' | 'all';
+        const pixabayResult = await pixabayApi?.searchPixabayPhotos(pixabayQueryInput.value, orientation, imageType);
+        if (pixabayResult) {
+          result = {
+            total: pixabayResult.total,
+            photos: pixabayResult.photos.map((photo) => ({ ...photo, id: String(photo.id), license: 'Pixabay Content License' })),
+          };
+        }
+      } else {
+        result = await pixabayApi?.searchOnlineMedia(source, pixabayQueryInput.value);
+      }
+      if (!result) throw new Error(`${sourceLabel} search is unavailable.`);
+      renderOnlinePhotos(result.photos, source);
       pixabaySearchStatus.textContent = result.photos.length
-        ? `Showing ${result.photos.length} of ${result.total.toLocaleString()} photos.`
+        ? `Showing ${result.photos.length} of ${result.total.toLocaleString()} images from ${sourceLabel}.`
         : 'No images found. Try a different search.';
     } catch (error) {
       pixabayResults.replaceChildren();
-      pixabaySearchStatus.textContent = error instanceof Error ? error.message : 'Pixabay search failed.';
+      pixabaySearchStatus.textContent = error instanceof Error ? error.message : `${sourceLabel} search failed.`;
       pixabaySearchStatus.classList.add('error');
     } finally {
-      pixabaySearchBtn.disabled = !pixabayKeyConfigured;
+      updateOnlineSourceUi();
       pixabaySearchBtn.textContent = 'Search';
     }
   };
-  pixabaySearchBtn.addEventListener('click', () => void runPixabaySearch());
+  pixabaySearchBtn.addEventListener('click', () => void runOnlineSearch());
+  onlineMediaProvider.addEventListener('change', () => {
+    pixabayResults.replaceChildren();
+    pixabaySearchStatus.textContent = currentOnlineSource() === 'pixabay' && !pixabayKeyConfigured
+      ? 'Add your Pixabay key to search.'
+      : `Ready to search ${onlineSourceInfo[currentOnlineSource()].label}.`;
+    pixabaySearchStatus.classList.remove('error');
+    updateOnlineSourceUi();
+  });
   root.querySelectorAll<HTMLButtonElement>('[data-pixabay-query]').forEach((button) => {
     button.addEventListener('click', () => {
+      onlineMediaProvider.value = 'pixabay';
+      updateOnlineSourceUi();
       pixabayQueryInput.value = button.dataset.pixabayQuery ?? '';
       pixabayImageType.value = 'illustration';
-      void runPixabaySearch();
+      void runOnlineSearch();
     });
   });
   pixabayQueryInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      void runPixabaySearch();
+      void runOnlineSearch();
     }
   });
+  updateOnlineSourceUi();
   void updatePixabayKeyStatus();
 
   const saveCurrentProject = async () => {

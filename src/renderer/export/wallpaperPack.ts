@@ -55,7 +55,7 @@ export async function buildWallpaperPack(
     Preview: 'preview.png',
     Desc: 'Standalone ASCII Gen live wallpaper (offline HTML).',
     Author: 'ASCII Gen',
-    License: 'MIT',
+    License: 'User-defined; check source asset terms',
     Contact: '',
     Type: 1,
     FileName: 'scene.html',

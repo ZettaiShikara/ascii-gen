@@ -4,7 +4,7 @@
   "description": "Real-time GPU-accelerated 3D ASCII art generator for Windows",
   "main": "dist-main/main.js",
   "author": "ZettaiShikara",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "build:player": "node scripts/build-player.mjs",
     "predev": "npm run build:player",

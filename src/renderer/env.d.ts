@@ -89,6 +89,17 @@ export interface PixabayImagePayload {
   bytes: Uint8Array;
 }
 
+export interface OnlineMediaPhoto {
+  id: string;
+  pageUrl: string;
+  previewUrl: string;
+  user: string;
+  tags: string;
+  license: string;
+}
+
+export type OnlineMediaProvider = 'wikimedia' | 'nasa' | 'artic' | 'met';
+
 export interface AsciiGenApi {
   getPlatform: () => string;
   getAppInfo: () => Promise<AppInfo>;
@@ -102,6 +113,10 @@ export interface AsciiGenApi {
   ) => Promise<{ total: number; photos: PixabayPhotoResult[] }>;
   downloadPixabayPhoto: (photoId: number) => Promise<PixabayImagePayload>;
   openPixabayPage: (url: string) => Promise<void>;
+  searchOnlineMedia: (provider: OnlineMediaProvider, query: string) => Promise<{ total: number; photos: OnlineMediaPhoto[] }>;
+  downloadOnlineMedia: (provider: OnlineMediaProvider, id: string) => Promise<PixabayImagePayload>;
+  openOnlineMediaPage: (provider: OnlineMediaProvider, url: string) => Promise<void>;
+  openPinterestSearch: (query: string) => Promise<void>;
   saveFile: (request: SaveFileRequest) => Promise<SaveFileResult>;
   copyText: (text: string) => Promise<void>;
   setWallpaper: (pngBytes: Uint8Array) => Promise<string>;
@@ -116,11 +131,11 @@ export interface AsciiGenApi {
   detectWallpaperApps: () => Promise<WallpaperAppsInfo>;
   sendToWallpaperEngine: (payload: WallpaperSendPayload) => Promise<WallpaperSendResult>;
   sendToLively: (payload: WallpaperSendPayload) => Promise<WallpaperSendResult>;
-  applyLiveWallpaper: (payload: { html?: string; htmlPath?: string; name?: string; desktopDrag?: boolean; settings?: LiveWallpaperSettingsPayload }) => Promise<unknown>;
+  applyLiveWallpaper: (payload: { html: string; name?: string; desktopDrag?: boolean; settings?: LiveWallpaperSettingsPayload }) => Promise<unknown>;
   pickVideoWallpaper: () => Promise<string | null>;
   applyVideoWallpaper: (payload: { path: string; desktopDrag?: boolean; sound?: boolean; settings?: LiveWallpaperSettingsPayload }) => Promise<unknown>;
   lastVideoWallpaper: () => Promise<{ path: string; name: string } | null>;
-  getPathForFile: (file: File) => string;
+  authorizeDroppedVideo: (file: File) => Promise<string>;
   stopLiveWallpaper: () => Promise<void>;
   isLiveWallpaperActive: () => Promise<{ active: boolean }>;
   setDesktopDrag: (enabled: boolean) => Promise<{ ok: boolean; active: boolean }>;

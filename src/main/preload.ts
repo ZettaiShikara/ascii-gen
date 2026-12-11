@@ -91,6 +91,17 @@ export interface PixabayImagePayload {
   bytes: Uint8Array;
 }
 
+export interface OnlineMediaPhoto {
+  id: string;
+  pageUrl: string;
+  previewUrl: string;
+  user: string;
+  tags: string;
+  license: string;
+}
+
+export type OnlineMediaProvider = 'wikimedia' | 'nasa' | 'artic' | 'met';
+
 export interface AsciiGenApi {
   getPlatform: () => string;
   getAppInfo: () => Promise<AppInfo>;
@@ -104,6 +115,10 @@ export interface AsciiGenApi {
   ) => Promise<{ total: number; photos: PixabayPhotoResult[] }>;
   downloadPixabayPhoto: (photoId: number) => Promise<PixabayImagePayload>;
   openPixabayPage: (url: string) => Promise<void>;
+  searchOnlineMedia: (provider: OnlineMediaProvider, query: string) => Promise<{ total: number; photos: OnlineMediaPhoto[] }>;
+  downloadOnlineMedia: (provider: OnlineMediaProvider, id: string) => Promise<PixabayImagePayload>;
+  openOnlineMediaPage: (provider: OnlineMediaProvider, url: string) => Promise<void>;
+  openPinterestSearch: (query: string) => Promise<void>;
   saveFile: (request: SaveFileRequest) => Promise<SaveFileResult>;
   copyText: (text: string) => Promise<void>;
   setWallpaper: (pngBytes: Uint8Array) => Promise<string>;
@@ -114,11 +129,11 @@ export interface AsciiGenApi {
   quitAndInstall: () => Promise<void>;
   onUpdateDownloaded: (callback: (info: unknown) => void) => () => void;
   // Live Wallpaper Host (Windows WorkerW)
-  applyLiveWallpaper: (payload: { html?: string; htmlPath?: string; name?: string; desktopDrag?: boolean; settings?: LiveWallpaperSettingsPayload }) => Promise<unknown>;
+  applyLiveWallpaper: (payload: { html: string; name?: string; desktopDrag?: boolean; settings?: LiveWallpaperSettingsPayload }) => Promise<unknown>;
   pickVideoWallpaper: () => Promise<string | null>;
   applyVideoWallpaper: (payload: { path: string; desktopDrag?: boolean; sound?: boolean; settings?: LiveWallpaperSettingsPayload }) => Promise<unknown>;
   lastVideoWallpaper: () => Promise<{ path: string; name: string } | null>;
-  getPathForFile: (file: File) => string;
+  authorizeDroppedVideo: (file: File) => Promise<string>;
   stopLiveWallpaper: () => Promise<void>;
   isLiveWallpaperActive: () => Promise<{ active: boolean }>;
   setDesktopDrag: (enabled: boolean) => Promise<{ ok: boolean; active: boolean }>;
@@ -145,6 +160,10 @@ const api: AsciiGenApi = {
   downloadPixabayPhoto: (photoId) =>
     ipcRenderer.invoke('ascii-gen:download-pixabay-photo', photoId),
   openPixabayPage: (url) => ipcRenderer.invoke('ascii-gen:open-pixabay-page', url),
+  searchOnlineMedia: (provider, query) => ipcRenderer.invoke('ascii-gen:search-online-media', provider, query),
+  downloadOnlineMedia: (provider, id) => ipcRenderer.invoke('ascii-gen:download-online-media', provider, id),
+  openOnlineMediaPage: (provider, url) => ipcRenderer.invoke('ascii-gen:open-online-media-page', provider, url),
+  openPinterestSearch: (query) => ipcRenderer.invoke('ascii-gen:open-pinterest-search', query),
   saveFile: (request) => ipcRenderer.invoke('ascii-gen:save-file', request),
   copyText: (text) => ipcRenderer.invoke('ascii-gen:copy-text', text),
   setWallpaper: (pngBytes) => ipcRenderer.invoke('ascii-gen:set-wallpaper', pngBytes),
@@ -174,7 +193,7 @@ const api: AsciiGenApi = {
   pickVideoWallpaper: () => ipcRenderer.invoke('ascii-gen:pick-video-wallpaper'),
   applyVideoWallpaper: (payload) => ipcRenderer.invoke('ascii-gen:apply-video-wallpaper', payload),
   lastVideoWallpaper: () => ipcRenderer.invoke('ascii-gen:last-video-wallpaper'),
-  getPathForFile: (file) => webUtils.getPathForFile(file),
+  authorizeDroppedVideo: (file) => ipcRenderer.invoke('ascii-gen:authorize-dropped-video', webUtils.getPathForFile(file)),
   stopLiveWallpaper: () => ipcRenderer.invoke('ascii-gen:stop-live-wallpaper'),
   isLiveWallpaperActive: () => ipcRenderer.invoke('ascii-gen:live-wallpaper-status'),
   setDesktopDrag: (enabled) => ipcRenderer.invoke('ascii-gen:set-desktop-drag', enabled),

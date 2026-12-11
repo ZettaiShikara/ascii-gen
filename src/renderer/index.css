@@ -672,6 +672,10 @@ body,
   background: rgba(0, 0, 0, 0.14);
 }
 
+.online-photos [hidden] {
+  display: none !important;
+}
+
 .online-photos > summary {
   color: var(--text);
   font-size: 11px;

@@ -16,7 +16,6 @@ import { promisify } from 'node:util';
 import { autoUpdater } from 'electron-updater';
 import { extractModelPathFromArgv } from './fileArgs';
 import {
-  applyLiveWallpaper,
   applyLiveWallpaperFromHtml,
   applyVideoWallpaper,
   isLiveWallpaperActive,
@@ -31,6 +30,12 @@ import {
   type LiveWallpaperSettingsInput,
 } from './liveWallpaperHost';
 import { detectWallpaperApps, sendToLively, sendToWallpaperEngine } from './wallpaperApps';
+import {
+  downloadOnlineMedia,
+  openOnlineMediaPage,
+  searchOnlineMedia,
+  type OnlineMediaProvider,
+} from './onlineMedia';
 import { buildAppMenu, type MenuAction } from './menu';
 import {
   destroyTray,
@@ -113,8 +118,8 @@ function setupWebContentsSecurity(): void {
 function setupContentSecurityPolicy(): void {
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     const csp = isDev
-      ? "default-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; script-src 'self' 'unsafe-inline' http://127.0.0.1:5173; style-src 'self' 'unsafe-inline' http://127.0.0.1:5173; img-src 'self' data: blob: http://127.0.0.1:5173 https://cdn.pixabay.com; font-src 'self' data: http://127.0.0.1:5173; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
-      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.pixabay.com; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';";
+      ? "default-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; script-src 'self' 'unsafe-inline' http://127.0.0.1:5173; style-src 'self' 'unsafe-inline' http://127.0.0.1:5173; img-src 'self' data: blob: http://127.0.0.1:5173 https://cdn.pixabay.com https://upload.wikimedia.org https://images-assets.nasa.gov https://www.artic.edu https://images.metmuseum.org; font-src 'self' data: http://127.0.0.1:5173; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';"
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.pixabay.com https://upload.wikimedia.org https://images-assets.nasa.gov https://www.artic.edu https://images.metmuseum.org; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests;";
 
     callback({
       responseHeaders: {
@@ -133,13 +138,55 @@ const ALLOWED_PERMISSIONS = new Set<string>([
 ]);
 
 function setupPermissions(): void {
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(ALLOWED_PERMISSIONS.has(permission));
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(webContents === mainWindow?.webContents && ALLOWED_PERMISSIONS.has(permission));
   });
   // Electron performs a check before a request; mirror the same policy or it defaults to allow.
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-    return ALLOWED_PERMISSIONS.has(permission);
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
+    return webContents === mainWindow?.webContents && ALLOWED_PERMISSIONS.has(permission);
   });
+}
+
+const MAX_EXPORT_BYTES = 256 * 1024 * 1024;
+const MAX_WALLPAPER_PNG_BYTES = 128 * 1024 * 1024;
+const MAX_WALLPAPER_HTML_BYTES = 32 * 1024 * 1024;
+const MAX_CLIPBOARD_BYTES = 1024 * 1024;
+const approvedVideoWallpaperPaths = new Set<string>();
+const ONLINE_MEDIA_PROVIDERS = new Set<OnlineMediaProvider>(['wikimedia', 'nasa', 'artic', 'met']);
+
+function isOnlineMediaProvider(value: unknown): value is OnlineMediaProvider {
+  return typeof value === 'string' && ONLINE_MEDIA_PROVIDERS.has(value as OnlineMediaProvider);
+}
+
+function payloadByteLength(value: unknown): number | null {
+  if (typeof value === 'string') return Buffer.byteLength(value, 'utf8');
+  if (ArrayBuffer.isView(value)) return value.byteLength;
+  return null;
+}
+
+function assertPayloadSize(value: unknown, label: string, maximumBytes: number): void {
+  const size = payloadByteLength(value);
+  if (size === null || size > maximumBytes) {
+    throw new Error(`${label} must be a valid payload no larger than ${Math.floor(maximumBytes / (1024 * 1024))} MB.`);
+  }
+}
+
+function assertHtmlPayload(value: unknown): asserts value is string {
+  if (typeof value !== 'string') throw new Error('Provide wallpaper HTML.');
+  assertPayloadSize(value, 'Wallpaper HTML', MAX_WALLPAPER_HTML_BYTES);
+  if (!value.trim()) throw new Error('Provide wallpaper HTML.');
+}
+
+function safeGeneratedHtmlName(value: unknown): string {
+  const raw = typeof value === 'string' ? value : 'ascii-live-wallpaper.html';
+  const base = path.basename(raw).replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '');
+  const stem = base.replace(/\.html?$/i, '').slice(0, 100) || 'ascii-live-wallpaper';
+  return `${stem}.html`;
+}
+
+function canonicalVideoPath(filePath: string): string {
+  const resolved = path.resolve(filePath);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
 async function applyWindowsWallpaper(imagePath: string): Promise<void> {
@@ -323,17 +370,24 @@ function setupAppTray(): void {
   });
 }
 
-function isTrustedSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
+function isTrustedMainFrame(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
   const sender = event.sender;
-  return (
-    (!!mainWindow && !mainWindow.isDestroyed() && sender === mainWindow.webContents) ||
-    (!!aboutWindow && !aboutWindow.isDestroyed() && sender === aboutWindow.webContents)
+  return event.senderFrame === sender.mainFrame && isAllowedNavigationUrl(sender.mainFrame.url);
+}
+
+function isTrustedSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
+  return !!mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents && isTrustedMainFrame(event);
+}
+
+function isTrustedAppInfoSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
+  return isTrustedSender(event) || (
+    !!aboutWindow && !aboutWindow.isDestroyed() && event.sender === aboutWindow.webContents && isTrustedMainFrame(event)
   );
 }
 
 function registerIpcHandlers(): void {
   ipcMain.handle('ascii-gen:get-app-info', (event) => {
-    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (!isTrustedAppInfoSender(event)) throw new Error('Untrusted IPC sender.');
     return {
       name: app.getName(),
       version: app.getVersion(),
@@ -350,7 +404,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('ascii-gen:save-pixabay-key', async (event, key: unknown) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    if (typeof key !== 'string') throw new Error('Expected a Pixabay API key.');
+    if (typeof key !== 'string' || key.length > 512) throw new Error('Expected a valid Pixabay API key.');
     await savePixabayApiKey(key);
   });
 
@@ -361,7 +415,11 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('ascii-gen:search-pixabay-photos', async (event, query: unknown, orientation: unknown, imageType: unknown) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    if (typeof query !== 'string' || typeof orientation !== 'string' || typeof imageType !== 'string') {
+    if (
+      typeof query !== 'string' || Buffer.byteLength(query, 'utf8') > 400 ||
+      (orientation !== 'all' && orientation !== 'horizontal' && orientation !== 'vertical') ||
+      (imageType !== 'all' && imageType !== 'photo' && imageType !== 'illustration')
+    ) {
       throw new Error('Invalid Pixabay search request.');
     }
     return searchPixabayPhotos(query, orientation, imageType);
@@ -369,7 +427,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('ascii-gen:download-pixabay-photo', async (event, photoId: unknown) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    if (typeof photoId !== 'number') throw new Error('Invalid Pixabay photo.');
+    if (typeof photoId !== 'number' || !Number.isSafeInteger(photoId) || photoId < 1) throw new Error('Invalid Pixabay photo.');
     return downloadPixabayPhoto(photoId);
   });
 
@@ -379,8 +437,38 @@ function registerIpcHandlers(): void {
     await openPixabayPage(url);
   });
 
+  ipcMain.handle('ascii-gen:search-online-media', async (event, provider: unknown, query: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (!isOnlineMediaProvider(provider) || typeof query !== 'string' || Buffer.byteLength(query, 'utf8') > 400) {
+      throw new Error('Invalid online media search request.');
+    }
+    return searchOnlineMedia(provider, query);
+  });
+
+  ipcMain.handle('ascii-gen:download-online-media', async (event, provider: unknown, id: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (!isOnlineMediaProvider(provider) || typeof id !== 'string' || !id || id.length > 200) {
+      throw new Error('Invalid online image request.');
+    }
+    return downloadOnlineMedia(provider, id);
+  });
+
+  ipcMain.handle('ascii-gen:open-online-media-page', async (event, provider: unknown, url: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (!isOnlineMediaProvider(provider) || typeof url !== 'string') throw new Error('Invalid media source page.');
+    await shell.openExternal(await openOnlineMediaPage(provider, url));
+  });
+
+  ipcMain.handle('ascii-gen:open-pinterest-search', async (event, query: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (typeof query !== 'string' || Buffer.byteLength(query, 'utf8') > 400) throw new Error('Invalid Pinterest search.');
+    const url = new URL('https://www.pinterest.com/search/pins/');
+    if (query.trim()) url.searchParams.set('q', query.trim().slice(0, 100));
+    await shell.openExternal(url.href);
+  });
+
   ipcMain.on('ascii-gen:renderer-ready', (event) => {
-    if (event.sender !== mainWindow?.webContents) return;
+    if (!isTrustedSender(event)) return;
     rendererReady = true;
     if (pendingModelPath) {
       const target = pendingModelPath;
@@ -408,9 +496,20 @@ function registerIpcHandlers(): void {
       const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow ?? undefined;
       const defaultName =
         typeof request?.defaultName === 'string' && request.defaultName
-          ? path.basename(request.defaultName)
+          ? path.basename(request.defaultName).slice(0, 180)
           : 'export.png';
-      const filters = Array.isArray(request?.filters) ? request.filters : [];
+      const rawFilters = Array.isArray(request?.filters) ? request.filters : [];
+      if (rawFilters.length > 12) throw new Error('Too many export file filters.');
+      const filters = rawFilters.map((filter) => {
+        if (
+          !filter || typeof filter.name !== 'string' || filter.name.length > 80 ||
+          !Array.isArray(filter.extensions) || filter.extensions.length === 0 || filter.extensions.length > 16 ||
+          !filter.extensions.every((extension: unknown) => typeof extension === 'string' && /^[a-zA-Z0-9*]{1,16}$/.test(extension))
+        ) {
+          throw new Error('Invalid export file filters.');
+        }
+        return { name: filter.name, extensions: filter.extensions as string[] };
+      });
 
       const dialogOptions = { defaultPath: defaultName, filters };
       const dialogResult = win
@@ -422,8 +521,10 @@ function registerIpcHandlers(): void {
       }
 
       if (typeof request?.data === 'string') {
+        assertPayloadSize(request.data, 'Export', MAX_EXPORT_BYTES);
         await fs.writeFile(dialogResult.filePath, request.data, 'utf8');
       } else if (request?.data instanceof Uint8Array || ArrayBuffer.isView(request?.data)) {
+        assertPayloadSize(request.data, 'Export', MAX_EXPORT_BYTES);
         const bytes = Buffer.from(
           request.data.buffer,
           request.data.byteOffset,
@@ -440,9 +541,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('ascii-gen:copy-text', async (event, text: string) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    if (typeof text !== 'string') {
-      throw new Error('Expected string payload for clipboard.');
-    }
+    assertPayloadSize(text, 'Clipboard text', MAX_CLIPBOARD_BYTES);
     clipboard.writeText(text);
   });
 
@@ -451,22 +550,25 @@ function registerIpcHandlers(): void {
     if (!(pngBytes instanceof Uint8Array) && !ArrayBuffer.isView(pngBytes)) {
       throw new Error('Expected PNG byte array for wallpaper.');
     }
+    assertPayloadSize(pngBytes, 'Wallpaper image', MAX_WALLPAPER_PNG_BYTES);
     const wallpaperDir = app.getPath('userData');
     await fs.mkdir(wallpaperDir, { recursive: true });
     const targetPath = path.join(wallpaperDir, 'ascii-gen-wallpaper.png');
     const buf = Buffer.from(pngBytes.buffer, pngBytes.byteOffset, pngBytes.byteLength);
+    if (buf.length < 8 || !buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+      throw new Error('Wallpaper must be a PNG image.');
+    }
     await fs.writeFile(targetPath, buf);
     await applyWindowsWallpaper(targetPath);
     return targetPath;
   });
 
   // Live Wallpaper Host (Windows WorkerW). Apply generated standalone .html / stop / status.
-  ipcMain.handle('ascii-gen:apply-live-wallpaper', async (event, payload: { html?: string; htmlPath?: string; name?: string; desktopDrag?: boolean; settings?: LiveWallpaperSettingsInput }) => {
+  ipcMain.handle('ascii-gen:apply-live-wallpaper', async (event, payload: { html?: string; name?: string; desktopDrag?: boolean; settings?: LiveWallpaperSettingsInput }) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
     const options = { desktopDrag: payload?.desktopDrag, settings: payload?.settings };
-    if (payload?.htmlPath) return applyLiveWallpaper(payload.htmlPath, options);
-    if (typeof payload?.html === 'string') return applyLiveWallpaperFromHtml(payload.html, payload.name, options);
-    throw new Error('Provide html or htmlPath.');
+    assertHtmlPayload(payload?.html);
+    return applyLiveWallpaperFromHtml(payload.html, safeGeneratedHtmlName(payload.name), options);
   });
 
   // Video wallpapers: pick a local MP4/WebM and host it directly on the desktop.
@@ -480,13 +582,29 @@ function registerIpcHandlers(): void {
       ? await dialog.showOpenDialog(mainWindow, { title: 'Choisir un wallpaper vidéo', properties: ['openFile'], filters })
       : await dialog.showOpenDialog({ title: 'Choisir un wallpaper vidéo', properties: ['openFile'], filters });
     if (result.canceled || result.filePaths.length === 0) return null;
-    return result.filePaths[0];
+    const chosenPath = result.filePaths[0];
+    approvedVideoWallpaperPaths.add(canonicalVideoPath(chosenPath));
+    return chosenPath;
+  });
+
+  ipcMain.handle('ascii-gen:authorize-dropped-video', async (event, filePath: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (typeof filePath !== 'string' || filePath.length > 32768 || !isSupportedVideoWallpaper(filePath)) {
+      throw new Error('Choose a supported video file.');
+    }
+    const stat = await fs.stat(filePath).catch(() => null);
+    if (!stat?.isFile()) throw new Error('Video file not found.');
+    approvedVideoWallpaperPaths.add(canonicalVideoPath(filePath));
+    return filePath;
   });
 
   ipcMain.handle('ascii-gen:apply-video-wallpaper', async (event, payload: { path?: string; desktopDrag?: boolean; sound?: boolean; settings?: LiveWallpaperSettingsInput }) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
     const sourcePath = typeof payload?.path === 'string' ? payload.path : '';
     if (!sourcePath) throw new Error('No video file provided.');
+    if (!approvedVideoWallpaperPaths.has(canonicalVideoPath(sourcePath))) {
+      throw new Error('Choose a video through the file picker before applying it.');
+    }
     if (!isSupportedVideoWallpaper(sourcePath)) {
       throw new Error('Format vidéo non supporté. Utilise MP4, WebM, M4V, MOV ou OGV.');
     }
@@ -511,6 +629,7 @@ function registerIpcHandlers(): void {
       await fs.copyFile(sourcePath, storedPath);
     }
     const storedName = path.basename(storedPath);
+    approvedVideoWallpaperPaths.add(canonicalVideoPath(storedPath));
 
     try {
       await fs.writeFile(
@@ -536,9 +655,15 @@ function registerIpcHandlers(): void {
       const raw = await fs.readFile(path.join(app.getPath('userData'), 'video-wallpaper.json'), 'utf8');
       const parsed = JSON.parse(raw) as { path?: unknown; name?: unknown };
       if (typeof parsed.path !== 'string' || typeof parsed.name !== 'string') return null;
+      const videoDir = path.resolve(app.getPath('userData'), 'wallpapers');
+      const savedPath = path.resolve(parsed.path);
+      const relativePath = path.relative(videoDir, savedPath);
+      if (!relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) return null;
       const stat = await fs.stat(parsed.path).catch(() => null);
       if (!stat || !stat.isFile()) return null;
-      return { path: parsed.path, name: parsed.name };
+      if (!isSupportedVideoWallpaper(savedPath)) return null;
+      approvedVideoWallpaperPaths.add(canonicalVideoPath(savedPath));
+      return { path: savedPath, name: path.basename(savedPath) };
     } catch {
       return null;
     }
@@ -606,10 +731,9 @@ function registerIpcHandlers(): void {
   // Open the generated standalone live-wallpaper scene in the system browser (quick preview / Wallpaper Engine / Lively).
   ipcMain.handle('ascii-gen:open-live-html', async (event, payload: { html?: string; name?: string }) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    const html = typeof payload?.html === 'string' ? payload.html : '';
-    if (!html) throw new Error('Provide html.');
-    const name = typeof payload?.name === 'string' && payload.name ? payload.name : 'ascii-live-wallpaper.html';
-    const htmlPath = path.join(app.getPath('temp'), name.endsWith('.html') ? name : `${name}.html`);
+    assertHtmlPayload(payload?.html);
+    const html = payload.html;
+    const htmlPath = path.join(app.getPath('temp'), safeGeneratedHtmlName(payload.name));
     await fs.writeFile(htmlPath, html, 'utf8');
     const openPath = await shell.openPath(htmlPath);
     return { opened: Boolean(openPath), path: openPath };
@@ -623,11 +747,11 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('ascii-gen:send-to-wallpaper-engine', async (event, payload: { html?: string; name?: string; previewPng?: Uint8Array }) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    const html = typeof payload?.html === 'string' ? payload.html : '';
-    if (!html) throw new Error('Provide html.');
+    assertHtmlPayload(payload?.html);
+    if (payload.previewPng !== undefined) assertPayloadSize(payload.previewPng, 'Wallpaper preview', MAX_WALLPAPER_PNG_BYTES);
     await stopLiveWallpaper();
     return sendToWallpaperEngine({
-      html,
+      html: payload.html,
       name: typeof payload?.name === 'string' ? payload.name : undefined,
       previewPng: payload?.previewPng,
     });
@@ -635,11 +759,11 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('ascii-gen:send-to-lively', async (event, payload: { html?: string; name?: string; previewPng?: Uint8Array }) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
-    const html = typeof payload?.html === 'string' ? payload.html : '';
-    if (!html) throw new Error('Provide html.');
+    assertHtmlPayload(payload?.html);
+    if (payload.previewPng !== undefined) assertPayloadSize(payload.previewPng, 'Wallpaper preview', MAX_WALLPAPER_PNG_BYTES);
     await stopLiveWallpaper();
     return sendToLively({
-      html,
+      html: payload.html,
       name: typeof payload?.name === 'string' ? payload.name : undefined,
       previewPng: payload?.previewPng,
     });
@@ -647,8 +771,10 @@ function registerIpcHandlers(): void {
 
   // Live wallpaper log bus: main -> renderer (hosted window console + host lifecycle logs).
   ipcMain.on('ascii-gen:live-log', (event, level, message) => {
-    const senderWin = BrowserWindow.fromWebContents(event.sender);
-    if (senderWin) senderWin.webContents.send('ascii-gen:live-log', level, message);
+    if (!isTrustedSender(event)) return;
+    const safeLevel = level === 'error' || level === 'warn' ? level : 'info';
+    const safeMessage = typeof message === 'string' ? message.slice(0, 4000) : '';
+    event.sender.send('ascii-gen:live-log', safeLevel, safeMessage);
   });
 
   ipcMain.handle('ascii-gen:quit-and-install', (event) => {
@@ -663,6 +789,7 @@ function registerIpcHandlers(): void {
       if (!showcaseOutPath) {
         throw new Error('Showcase renderer is only available with --render-showcase.');
       }
+      if (payload?.bytes) assertPayloadSize(payload.bytes, 'Showcase image', MAX_EXPORT_BYTES);
       try {
         if (!payload?.ok || !payload.bytes) {
           console.error('Showcase export failed:', payload?.error || 'Unknown error');
