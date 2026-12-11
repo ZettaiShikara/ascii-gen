@@ -972,6 +972,9 @@ export function mountApp(root: HTMLElement): () => void {
         <main id="viewport-wrap" class="viewport-wrap">
           <div id="viewport-frame" class="viewport-frame">
             <div id="viewport-host" class="viewport-canvas-host"></div>
+            <div id="render-recovery-overlay" class="render-recovery-overlay" role="status" aria-live="polite" hidden>
+              Graphics paused after a WebGL reset. Waiting for the GPU to recover…
+            </div>
             <div id="safe-zones-overlay" class="safe-zones-overlay"></div>
             <div id="split-handle" class="split-handle" title="Drag to adjust Split Screen position">
               <div class="split-handle-grip"></div>
@@ -1190,6 +1193,7 @@ export function mountApp(root: HTMLElement): () => void {
   const viewportWrap = root.querySelector<HTMLElement>('#viewport-wrap')!;
   const viewportFrame = root.querySelector<HTMLElement>('#viewport-frame')!;
   const safeZonesOverlay = root.querySelector<HTMLElement>('#safe-zones-overlay')!;
+  const renderRecoveryOverlay = root.querySelector<HTMLElement>('#render-recovery-overlay')!;
   const dropOverlay = root.querySelector<HTMLElement>('#drop-overlay')!;
   const zenBtn = root.querySelector<HTMLButtonElement>('#zen-btn')!;
   const zenExitPill = root.querySelector<HTMLButtonElement>('#zen-exit-pill')!;
@@ -1386,6 +1390,7 @@ export function mountApp(root: HTMLElement): () => void {
   };
 
   const engine = new AsciiEngine(host, state, (stats) => {
+    renderRecoveryOverlay.hidden = !stats.contextLost;
     if (stats.fps > 0) hudFps.textContent = String(stats.fps);
     hudGrid.textContent = `${stats.columns} × ${stats.rows}`;
     activeSourcePill.textContent = stats.sourceLabel;

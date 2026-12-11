@@ -76,4 +76,44 @@ async function bootstrap(): Promise<void> {
   mountApp(root);
 }
 
-void bootstrap();
+async function showBootstrapError(error: unknown): Promise<void> {
+  const message = error instanceof Error ? error.message : String(error);
+  if (new URLSearchParams(window.location.search).get('showcase') === '1') {
+    try {
+      await window.asciiGen?.finishShowcase({ ok: false, error: message });
+    } catch {
+      // The main process may already be closing after a failed showcase capture.
+    }
+    return;
+  }
+
+  const root = document.getElementById('app');
+  if (!root) return;
+  const panel = document.createElement('main');
+  panel.className = 'startup-error';
+
+  const title = document.createElement('h1');
+  title.textContent = 'ASCII Gen could not start';
+  const help = document.createElement('p');
+  help.textContent = 'Restart the app. If the problem continues, update your graphics driver.';
+
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Technical details';
+  const diagnostic = document.createElement('pre');
+  diagnostic.textContent = message.slice(0, 2000);
+  details.append(summary, diagnostic);
+
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn primary';
+  retry.textContent = 'Try again';
+  retry.addEventListener('click', () => window.location.reload());
+
+  panel.append(title, help, details, retry);
+  root.replaceChildren(panel);
+}
+
+void bootstrap().catch((error: unknown) => {
+  void showBootstrapError(error);
+});

@@ -15,6 +15,7 @@ ASCII Gen is a real-time, GPU-accelerated ASCII art studio for Windows. Turn 3D 
 - Optionally search Pixabay photos and illustrations, including one-click anime-girl searches, then import selected images directly into the ASCII renderer.
 - Customize character sets, color palettes, lighting, materials, dithering, and CRT-style effects.
 - Export PNG images, plain text, looping GIFs, MP4/WebM video, and self-contained HTML wallpapers.
+- Large image and wallpaper exports are limited to 35 megapixels to avoid excessive GPU and system-memory use.
 - Save and reopen `.asciigen` projects with rendering settings and an embedded image, video, or 3D model.
 - Apply ASCII scenes or personal MP4/WebM videos as Windows desktop wallpapers, including multi-monitor setups.
 - Bundled fonts and rendering assets work offline; internet is needed for downloads, updates, and optional Pixabay search.

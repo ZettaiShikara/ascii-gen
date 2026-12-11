@@ -19,9 +19,13 @@ glyph atlas `ascii/glyphAtlas.ts`) → `asciiTarget`; **effects shader**
 (`effects/effectsShader.ts`) → screen. State `AsciiState` → uniforms in
 `syncUniforms`. Offscreen `renderOffscreenRgba` / `renderOffscreenPngBytes`;
 `captureAsciiText` CPU (`ascii/cpuMapper.ts`); `MaterialManager`; `cloneAsciiState`.
+Offscreen exports share a 35-megapixel budget, flip readback data in place, and
+dispose partial GPU target allocations on errors. The preview pauses during WebGL
+context loss and resumes after restoration.
 
 Shared `ascii/palette.ts` (`resolvePaletteColors`, `DITHER_INDEX`) and
-`ascii/charsets.ts`. `state/mergeSavedState` validates untrusted saved/preset JSON.
+`ascii/charsets.ts`. `state/mergeSavedState` validates untrusted saved/preset JSON,
+including shape IDs, animation IDs and hex colors.
 
 ## Sources (`src/renderer/shapes/`)
 

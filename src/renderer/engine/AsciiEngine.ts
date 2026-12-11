@@ -35,6 +35,7 @@ export interface HudStats {
   sourceLabel: string;
   animationPhase: number;
   animationPlaying: boolean;
+  contextLost: boolean;
 }
 
 const VIEW_MODE_INDEX = {
@@ -42,6 +43,13 @@ const VIEW_MODE_INDEX = {
   raw: 1,
   split: 2,
 } as const;
+
+const MAX_OFFSCREEN_PIXELS = 35_000_000;
+
+function clampOffscreenDimension(value: number, maxTextureSize: number): number {
+  const finiteValue = Number.isFinite(value) ? value : 16;
+  return Math.min(maxTextureSize, Math.max(16, Math.round(finiteValue)));
+}
 
 export class AsciiEngine {
   private readonly container: HTMLElement;
@@ -89,6 +97,7 @@ export class AsciiEngine {
   private currentGrid = { columns: 140, rows: 60 };
   private resizeObserver: ResizeObserver;
   private onHudUpdate?: (stats: HudStats) => void;
+  private contextLost = false;
 
   private readonly defaultCameraPos = new THREE.Vector3(0, 0.35, 4.4);
   private readonly defaultTarget = new THREE.Vector3(0, 0, 0);
@@ -101,7 +110,22 @@ export class AsciiEngine {
     }
 
     this.lastTime = performance.now();
-    if (this.animFrameId === 0) this.animate();
+    if (this.animFrameId === 0 && !this.contextLost) this.animate();
+  };
+
+  private readonly handleWebglContextLost = (event: Event): void => {
+    event.preventDefault();
+    this.contextLost = true;
+    cancelAnimationFrame(this.animFrameId);
+    this.animFrameId = 0;
+    this.emitHudNow(0);
+  };
+
+  private readonly handleWebglContextRestored = (): void => {
+    this.contextLost = false;
+    this.lastTime = performance.now();
+    if (!document.hidden && this.animFrameId === 0) this.animate();
+    this.emitHudNow(0);
   };
 
   constructor(
@@ -123,6 +147,8 @@ export class AsciiEngine {
       alpha: true,
       powerPreference: 'high-performance',
     });
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleWebglContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleWebglContextRestored);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
     this.renderer.setClearColor(0x000000, 0);
@@ -681,10 +707,15 @@ export class AsciiEngine {
       sourceLabel: this.currentSourceLabel,
       animationPhase: this.getAnimationPhase(),
       animationPlaying: this.isAnimationPlaying(),
+      contextLost: this.contextLost,
     });
   }
 
   private animate = (): void => {
+    if (this.contextLost) {
+      this.animFrameId = 0;
+      return;
+    }
     this.animFrameId = requestAnimationFrame(this.animate);
 
     const now = performance.now();
@@ -854,9 +885,18 @@ export class AsciiEngine {
     height: number,
     options: { forceOpaqueBg?: boolean; timeSeconds?: number } = {},
   ): Uint8Array {
+    if (this.contextLost) {
+      throw new Error('The graphics context is recovering. Try the export again in a moment.');
+    }
     const maxTex = this.renderer.capabilities.maxTextureSize || 8192;
-    const w = Math.min(maxTex, Math.max(16, Math.round(width)));
-    const h = Math.min(maxTex, Math.max(16, Math.round(height)));
+    const w = clampOffscreenDimension(width, maxTex);
+    const h = clampOffscreenDimension(height, maxTex);
+    if (w * h > MAX_OFFSCREEN_PIXELS) {
+      throw new Error(
+        `Export resolution ${w.toLocaleString()} × ${h.toLocaleString()} is too large. ` +
+          `Reduce it to 35 megapixels or less to protect GPU and system memory.`,
+      );
+    }
 
     const prevTarget = this.renderer.getRenderTarget();
     const prevAspect = this.camera.aspect;
@@ -872,11 +912,17 @@ export class AsciiEngine {
       format: THREE.RGBAFormat,
       type: THREE.UnsignedByteType,
     };
-    const offSceneTarget = new THREE.WebGLRenderTarget(w, h, rtOpts);
-    const offAsciiTarget = new THREE.WebGLRenderTarget(w, h, rtOpts);
-    const offFinalTarget = new THREE.WebGLRenderTarget(w, h, rtOpts);
+    let offSceneTarget: THREE.WebGLRenderTarget | null = null;
+    let offAsciiTarget: THREE.WebGLRenderTarget | null = null;
+    let offFinalTarget: THREE.WebGLRenderTarget | null = null;
 
     try {
+      // Allocate under the try/finally so partial GPU allocation failures still
+      // dispose any render targets that were created successfully.
+      offSceneTarget = new THREE.WebGLRenderTarget(w, h, rtOpts);
+      offAsciiTarget = new THREE.WebGLRenderTarget(w, h, rtOpts);
+      offFinalTarget = new THREE.WebGLRenderTarget(w, h, rtOpts);
+
       const columns = Math.min(800, Math.max(20, Math.round(this.state.columns)));
       const rows = Math.max(1, Math.round(columns * (h / w) * this.atlas.charAspect));
 
@@ -912,14 +958,17 @@ export class AsciiEngine {
       const raw = new Uint8Array(w * h * 4);
       this.renderer.readRenderTargetPixels(offFinalTarget, 0, 0, w, h, raw);
 
-      // Flip Y so row 0 is top-left for 2D canvas / GIF / Video encoders
-      const flipped = new Uint8Array(w * h * 4);
+      // Flip in place so large exports need one full RGBA readback buffer, not two.
       const rowBytes = w * 4;
-      for (let y = 0; y < h; y++) {
-        const srcStart = (h - 1 - y) * rowBytes;
-        flipped.set(raw.subarray(srcStart, srcStart + rowBytes), y * rowBytes);
+      const rowScratch = new Uint8Array(rowBytes);
+      for (let y = 0; y < Math.floor(h / 2); y++) {
+        const topStart = y * rowBytes;
+        const bottomStart = (h - 1 - y) * rowBytes;
+        rowScratch.set(raw.subarray(topStart, topStart + rowBytes));
+        raw.copyWithin(topStart, bottomStart, bottomStart + rowBytes);
+        raw.set(rowScratch, bottomStart);
       }
-      return flipped;
+      return raw;
     } finally {
       this.camera.aspect = prevAspect;
       this.camera.updateProjectionMatrix();
@@ -933,9 +982,9 @@ export class AsciiEngine {
       this.effectsMaterial.uniforms.uTime.value = prevTime;
       this.renderer.setRenderTarget(prevTarget);
 
-      offSceneTarget.dispose();
-      offAsciiTarget.dispose();
-      offFinalTarget.dispose();
+      offSceneTarget?.dispose();
+      offAsciiTarget?.dispose();
+      offFinalTarget?.dispose();
     }
   }
 
@@ -946,8 +995,8 @@ export class AsciiEngine {
   ): Promise<Uint8Array> {
     // Match renderOffscreenRgba's clamping/rounding so the buffer length matches w*h*4.
     const maxTex = this.renderer.capabilities.maxTextureSize || 8192;
-    const w = Math.min(maxTex, Math.max(16, Math.round(width)));
-    const h = Math.min(maxTex, Math.max(16, Math.round(height)));
+    const w = clampOffscreenDimension(width, maxTex);
+    const h = clampOffscreenDimension(height, maxTex);
 
     const rgba = this.renderOffscreenRgba(w, h, { forceOpaqueBg });
     const canvas = document.createElement('canvas');
@@ -1006,6 +1055,8 @@ export class AsciiEngine {
     cancelAnimationFrame(this.animFrameId);
     this.animFrameId = 0;
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleWebglContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleWebglContextRestored);
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.teardownMedia();

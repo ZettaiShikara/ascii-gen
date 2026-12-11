@@ -1,6 +1,8 @@
 import { CHARSET_IDS } from '../ascii/charsets';
 import {
   ASCII_STATE_SCHEMA_VERSION,
+  ANIMATED_SCENES,
+  BUILTIN_SHAPES,
   DEFAULT_ASCII_STATE,
   WALLPAPER_FPS_OPTIONS,
   WALLPAPER_PRESETS,
@@ -51,6 +53,10 @@ function clampNum(val: unknown, fallback: number, min: number, max: number): num
   return typeof val === 'number' && Number.isFinite(val)
     ? Math.min(max, Math.max(min, val))
     : fallback;
+}
+
+function safeHexColor(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
 }
 
 function isValidSurface(v: unknown): v is UiSurfaceId {
@@ -105,6 +111,8 @@ const MATERIAL_MODES: readonly MaterialMode[] = [
 const WALLPAPER_PRESET_IDS: readonly WallpaperPresetId[] = WALLPAPER_PRESETS.map((p) => p.id);
 const WALLPAPER_QUALITY_IDS: readonly WallpaperQuality[] = WALLPAPER_QUALITIES.map((q) => q.id);
 const WALLPAPER_FPS_VALUES: readonly number[] = WALLPAPER_FPS_OPTIONS.map((f) => f.value);
+const BUILTIN_SHAPE_IDS = new Set(BUILTIN_SHAPES.map((shape) => shape.id));
+const ANIMATED_SCENE_IDS = new Set(ANIMATED_SCENES.map((scene) => scene.id));
 
 const LUMA_MODES = [
   'rec709', 'rec601', 'max', 'min', 'alpha', 'red', 'green', 'blue', 'average',
@@ -124,10 +132,13 @@ export function mergeSavedState(raw: unknown): AsciiState {
     // Always emit current schema version; older saved states are merged with defaults above.
     schemaVersion: ASCII_STATE_SCHEMA_VERSION,
     sourceKind: obj.sourceKind === 'animated' ? 'animated' : 'shape',
-    shape: typeof obj.shape === 'string' ? (obj.shape as AsciiState['shape']) : def.shape,
+    shape:
+      typeof obj.shape === 'string' && BUILTIN_SHAPE_IDS.has(obj.shape)
+        ? obj.shape
+        : def.shape,
     animatedScene:
-      typeof obj.animatedScene === 'string'
-        ? (obj.animatedScene as AsciiState['animatedScene'])
+      typeof obj.animatedScene === 'string' && ANIMATED_SCENE_IDS.has(obj.animatedScene)
+        ? obj.animatedScene
         : def.animatedScene,
     text3d: typeof obj.text3d === 'string' ? obj.text3d.slice(0, 32) : def.text3d,
     mediaMode: obj.mediaMode === 'relief' ? 'relief' : 'flat',
@@ -153,7 +164,7 @@ export function mergeSavedState(raw: unknown): AsciiState {
       typeof obj.edgeDetection === 'boolean' ? obj.edgeDetection : def.edgeDetection,
     edgeThreshold: clampNum(obj.edgeThreshold, def.edgeThreshold, 0.06, 0.7),
     edgeStrength: clampNum(obj.edgeStrength, def.edgeStrength, 0, 2),
-    edgeColor: typeof obj.edgeColor === 'string' ? obj.edgeColor : def.edgeColor,
+    edgeColor: safeHexColor(obj.edgeColor, def.edgeColor),
     lumaMode: oneOf<LumaMode>(obj.lumaMode, LUMA_MODES) ? obj.lumaMode : def.lumaMode,
     colorChannel: oneOf<ColorChannel>(obj.colorChannel, COLOR_CHANNELS) ? obj.colorChannel : def.colorChannel,
     glyphScale: clampNum(obj.glyphScale, def.glyphScale, 0.4, 1.6),
@@ -167,13 +178,12 @@ export function mergeSavedState(raw: unknown): AsciiState {
     desktopDrag: typeof obj.desktopDrag === 'boolean' ? obj.desktopDrag : def.desktopDrag,
     animationSpeed: clampNum(obj.animationSpeed, def.animationSpeed, 0.25, 3),
     palette: oneOf(obj.palette, PALETTE_IDS) ? obj.palette : def.palette,
-    customColorA: typeof obj.customColorA === 'string' ? obj.customColorA : def.customColorA,
-    customColorB: typeof obj.customColorB === 'string' ? obj.customColorB : def.customColorB,
-    backgroundColor:
-      typeof obj.backgroundColor === 'string' ? obj.backgroundColor : def.backgroundColor,
+    customColorA: safeHexColor(obj.customColorA, def.customColorA),
+    customColorB: safeHexColor(obj.customColorB, def.customColorB),
+    backgroundColor: safeHexColor(obj.backgroundColor, def.backgroundColor),
     transparentBg:
       typeof obj.transparentBg === 'boolean' ? obj.transparentBg : def.transparentBg,
-    backgroundColorB: typeof obj.backgroundColorB === 'string' ? obj.backgroundColorB : def.backgroundColorB,
+    backgroundColorB: safeHexColor(obj.backgroundColorB, def.backgroundColorB),
     backgroundGradient: typeof obj.backgroundGradient === 'boolean' ? obj.backgroundGradient : def.backgroundGradient,
     temperature: clampNum(obj.temperature, def.temperature, -1, 1),
     tint: clampNum(obj.tint, def.tint, -1, 1),
@@ -201,9 +211,9 @@ export function mergeSavedState(raw: unknown): AsciiState {
       lightAngle: clampNum(lt.lightAngle, def.lighting.lightAngle, 0, 360),
       ambientLevel: clampNum(lt.ambientLevel, def.lighting.ambientLevel, 0, 1.5),
       rimIntensity: clampNum(lt.rimIntensity, def.lighting.rimIntensity, 0, 2.5),
-      keyColor: typeof lt.keyColor === 'string' ? lt.keyColor : def.lighting.keyColor,
-      ambientColor: typeof lt.ambientColor === 'string' ? lt.ambientColor : def.lighting.ambientColor,
-      rimColor: typeof lt.rimColor === 'string' ? lt.rimColor : def.lighting.rimColor,
+      keyColor: safeHexColor(lt.keyColor, def.lighting.keyColor),
+      ambientColor: safeHexColor(lt.ambientColor, def.lighting.ambientColor),
+      rimColor: safeHexColor(lt.rimColor, def.lighting.rimColor),
       lightHeight: clampNum(lt.lightHeight, def.lighting.lightHeight, 0, 12),
     };
   }
