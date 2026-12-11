@@ -5,7 +5,7 @@
 ## Processes
 
 - `src/main/` — Electron **main** (`main.ts`, `preload.ts`, `menu.ts`,
-  `windowState.ts`, `fileArgs.ts`). `contextIsolation`, `sandbox`,
+  `windowState.ts`, `fileArgs.ts`, optional Pixabay API integration). `contextIsolation`, `sandbox`,
   `nodeIntegration:false`, strict CSP, navigation/origin guard, `setWindowOpenHandler`,
   permission request+check, `isTrustedSender`, single-instance, `electron-updater`.
   Preload exposes a minimal `window.asciiGen`.
@@ -29,6 +29,11 @@ Shared `ascii/palette.ts` (`resolvePaletteColors`, `DITHER_INDEX`) and
 (`ANIMATED_SCENES`, 112), `modelLoader` (OBJ/GLB/GLTF/STL), `mediaSource`
 (image/video/webcam/GIF/WebP/APNG/AVIF/SVG/TGA/Netpbm; relief), `mediaDecoders`,
 `materialManager`, `dispose`.
+
+Optional Pixabay photo search runs in the Electron main process (`main/pixabay.ts`).
+The renderer receives validated photo metadata, downloads selected results through
+IPC, then imports them through the standard image pipeline. Encrypted API-key storage
+and a 24-hour search cache live under Electron `userData`.
 
 ## State (`src/renderer/state/`)
 

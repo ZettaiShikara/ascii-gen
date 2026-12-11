@@ -44,6 +44,14 @@ import {
   type TraySyncState,
 } from './tray';
 import { loadWindowState, saveWindowState, type WindowBoundsState } from './windowState';
+import {
+  clearPixabayApiKey,
+  downloadPixabayPhoto,
+  getPixabayApiKeyStatus,
+  openPixabayPage,
+  savePixabayApiKey,
+  searchPixabayPhotos,
+} from './pixabay';
 
 const execFileAsync = promisify(execFile);
 
@@ -105,8 +113,8 @@ function setupWebContentsSecurity(): void {
 function setupContentSecurityPolicy(): void {
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     const csp = isDev
-      ? "default-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; script-src 'self' 'unsafe-inline' http://127.0.0.1:5173; style-src 'self' 'unsafe-inline' http://127.0.0.1:5173; img-src 'self' data: blob: http://127.0.0.1:5173; font-src 'self' data: http://127.0.0.1:5173; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
-      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';";
+      ? "default-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; script-src 'self' 'unsafe-inline' http://127.0.0.1:5173; style-src 'self' 'unsafe-inline' http://127.0.0.1:5173; img-src 'self' data: blob: http://127.0.0.1:5173 https://cdn.pixabay.com; font-src 'self' data: http://127.0.0.1:5173; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.pixabay.com; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';";
 
     callback({
       responseHeaders: {
@@ -333,6 +341,42 @@ function registerIpcHandlers(): void {
       chrome: process.versions.chrome,
       node: process.versions.node,
     };
+  });
+
+  ipcMain.handle('ascii-gen:pixabay-key-status', (event) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    return getPixabayApiKeyStatus();
+  });
+
+  ipcMain.handle('ascii-gen:save-pixabay-key', async (event, key: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (typeof key !== 'string') throw new Error('Expected a Pixabay API key.');
+    await savePixabayApiKey(key);
+  });
+
+  ipcMain.handle('ascii-gen:clear-pixabay-key', async (event) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    await clearPixabayApiKey();
+  });
+
+  ipcMain.handle('ascii-gen:search-pixabay-photos', async (event, query: unknown, orientation: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (typeof query !== 'string' || typeof orientation !== 'string') {
+      throw new Error('Invalid Pixabay search request.');
+    }
+    return searchPixabayPhotos(query, orientation);
+  });
+
+  ipcMain.handle('ascii-gen:download-pixabay-photo', async (event, photoId: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (typeof photoId !== 'number') throw new Error('Invalid Pixabay photo.');
+    return downloadPixabayPhoto(photoId);
+  });
+
+  ipcMain.handle('ascii-gen:open-pixabay-page', async (event, url: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender.');
+    if (typeof url !== 'string') throw new Error('Invalid Pixabay link.');
+    await openPixabayPage(url);
   });
 
   ipcMain.on('ascii-gen:renderer-ready', (event) => {

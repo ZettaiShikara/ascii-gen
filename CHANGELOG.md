@@ -2,6 +2,11 @@
 
 All notable changes to **ASCII Gen** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Added optional Pixabay photo search and direct import into the image pipeline, with contributor credits, 24-hour result caching, and an API key stored with Windows secure storage.
+
 ## [2.8.5] - 2026-12-05
 
 ### Added

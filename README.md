@@ -12,17 +12,22 @@ ASCII Gen is a real-time, GPU-accelerated ASCII art studio for Windows. Turn 3D 
 
 - Real-time 3D ASCII rendering with a large catalog of built-in shapes and animated scenes.
 - Import 3D models (`OBJ`, `GLB`, `GLTF`, `STL`), images, animated images, and video; use a webcam as a live source.
+- Optionally search Pixabay photos and import selected images directly into the ASCII renderer.
 - Customize character sets, color palettes, lighting, materials, dithering, and CRT-style effects.
 - Export PNG images, plain text, looping GIFs, MP4/WebM video, and self-contained HTML wallpapers.
 - Save and reopen `.asciigen` projects with rendering settings and an embedded image, video, or 3D model.
 - Apply ASCII scenes or personal MP4/WebM videos as Windows desktop wallpapers, including multi-monitor setups.
-- Bundled fonts and rendering assets work offline; internet is only needed for downloads and update checks.
+- Bundled fonts and rendering assets work offline; internet is needed for downloads, updates, and optional Pixabay search.
 
 Short demos: [Blooming Lotus](examples/blooming-lotus-ascii.mp4) · [Cyber Pendulum](examples/cyber-pendulum-ascii.mp4) · [Fireworks](examples/fireworks-ascii.mp4)
 
 ## Projects
 
 Use **File → Save Project** to save the current settings and, when using an imported image, video, or 3D model, embed that source file in a `.asciigen` project. Use **File → Open Project** to restore it later. Embedded source files are limited to 100 MB each; live webcam feeds cannot be saved into a project.
+
+### Online photos
+
+Open **Image, GIF & Video → Browse free photos online** to search Pixabay. The feature needs a free API key from the [Pixabay API page](https://pixabay.com/api/docs/); add it in the app. ASCII Gen stores the key encrypted with Windows secure storage, keeps search results locally for 24 hours, and only sends a search when you ask it to. Photo results show their Pixabay source and contributor credit. An imported image then works like any other local image, including project embedding.
 
 ## Install
 

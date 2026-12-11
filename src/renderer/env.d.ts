@@ -73,9 +73,34 @@ export interface WallpaperSendResult {
   error?: string;
 }
 
+export interface PixabayPhotoResult {
+  id: number;
+  pageUrl: string;
+  previewUrl: string;
+  user: string;
+  tags: string;
+  width: number;
+  height: number;
+}
+
+export interface PixabayImagePayload {
+  name: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}
+
 export interface AsciiGenApi {
   getPlatform: () => string;
   getAppInfo: () => Promise<AppInfo>;
+  getPixabayKeyStatus: () => Promise<{ configured: boolean }>;
+  savePixabayApiKey: (key: string) => Promise<void>;
+  clearPixabayApiKey: () => Promise<void>;
+  searchPixabayPhotos: (
+    query: string,
+    orientation: 'all' | 'horizontal' | 'vertical',
+  ) => Promise<{ total: number; photos: PixabayPhotoResult[] }>;
+  downloadPixabayPhoto: (photoId: number) => Promise<PixabayImagePayload>;
+  openPixabayPage: (url: string) => Promise<void>;
   saveFile: (request: SaveFileRequest) => Promise<SaveFileResult>;
   copyText: (text: string) => Promise<void>;
   setWallpaper: (pngBytes: Uint8Array) => Promise<string>;

@@ -75,9 +75,34 @@ export interface TraySyncPayload {
   fpsLimit: number;
 }
 
+export interface PixabayPhotoResult {
+  id: number;
+  pageUrl: string;
+  previewUrl: string;
+  user: string;
+  tags: string;
+  width: number;
+  height: number;
+}
+
+export interface PixabayImagePayload {
+  name: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}
+
 export interface AsciiGenApi {
   getPlatform: () => string;
   getAppInfo: () => Promise<AppInfo>;
+  getPixabayKeyStatus: () => Promise<{ configured: boolean }>;
+  savePixabayApiKey: (key: string) => Promise<void>;
+  clearPixabayApiKey: () => Promise<void>;
+  searchPixabayPhotos: (
+    query: string,
+    orientation: 'all' | 'horizontal' | 'vertical',
+  ) => Promise<{ total: number; photos: PixabayPhotoResult[] }>;
+  downloadPixabayPhoto: (photoId: number) => Promise<PixabayImagePayload>;
+  openPixabayPage: (url: string) => Promise<void>;
   saveFile: (request: SaveFileRequest) => Promise<SaveFileResult>;
   copyText: (text: string) => Promise<void>;
   setWallpaper: (pngBytes: Uint8Array) => Promise<string>;
@@ -111,6 +136,14 @@ export interface AsciiGenApi {
 const api: AsciiGenApi = {
   getPlatform: () => process.platform,
   getAppInfo: () => ipcRenderer.invoke('ascii-gen:get-app-info'),
+  getPixabayKeyStatus: () => ipcRenderer.invoke('ascii-gen:pixabay-key-status'),
+  savePixabayApiKey: (key) => ipcRenderer.invoke('ascii-gen:save-pixabay-key', key),
+  clearPixabayApiKey: () => ipcRenderer.invoke('ascii-gen:clear-pixabay-key'),
+  searchPixabayPhotos: (query, orientation) =>
+    ipcRenderer.invoke('ascii-gen:search-pixabay-photos', query, orientation),
+  downloadPixabayPhoto: (photoId) =>
+    ipcRenderer.invoke('ascii-gen:download-pixabay-photo', photoId),
+  openPixabayPage: (url) => ipcRenderer.invoke('ascii-gen:open-pixabay-page', url),
   saveFile: (request) => ipcRenderer.invoke('ascii-gen:save-file', request),
   copyText: (text) => ipcRenderer.invoke('ascii-gen:copy-text', text),
   setWallpaper: (pngBytes) => ipcRenderer.invoke('ascii-gen:set-wallpaper', pngBytes),
